@@ -8,7 +8,7 @@
 set -uo pipefail
 S=$1; SK=$(readlink -f $2); NAME=$3; G=${4:-0}
 W=$HOME/skillopt_work; VENV=$W/vllm_env; OUT=$W/outputs/$NAME
-declare -A HF=([4b]=Qwen/Qwen3-4B [8b]=Qwen/Qwen3-8B [14b]=Qwen/Qwen3-14B [27b]=Qwen/Qwen3.6-27B)
+declare -A HF=([4b]=Qwen/Qwen3-4B [8b]=Qwen/Qwen3-8B [14b]=Qwen/Qwen3-14B [27b]=Qwen/Qwen3.6-27B [q4b]=Qwen/Qwen3.5-4B [q9b]=Qwen/Qwen3.5-9B [q27b]=Qwen/Qwen3.8-27B)
 TARGET=${HF[$S]}
 export HF_HUB_OFFLINE=1 PATH=$VENV/bin:$PATH ALFWORLD_DATA=$HOME/.cache/alfworld
 [ -s $OUT/eval_summary.json ] && { echo "[alf eval] $NAME exists"; exit 0; }

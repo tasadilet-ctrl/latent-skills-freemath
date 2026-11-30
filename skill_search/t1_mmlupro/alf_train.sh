@@ -8,8 +8,8 @@
 set -uo pipefail
 S=$1; R=$2; shift 2
 W=$HOME/skillopt_work; VENV=$W/vllm_env
-declare -A HF=([4b]=Qwen/Qwen3-4B [8b]=Qwen/Qwen3-8B [14b]=Qwen/Qwen3-14B [27b]=Qwen/Qwen3.6-27B)
-TARGET=${HF[$S]}; OPT=Qwen/Qwen3.6-27B
+declare -A HF=([4b]=Qwen/Qwen3-4B [8b]=Qwen/Qwen3-8B [14b]=Qwen/Qwen3-14B [27b]=Qwen/Qwen3.6-27B [q4b]=Qwen/Qwen3.5-4B [q9b]=Qwen/Qwen3.5-9B [q27b]=Qwen/Qwen3.8-27B)
+TARGET=${HF[$S]}; OPT=${OPT_MODEL:-Qwen/Qwen3.6-27B}
 NAME=${RUN_NAME:-alf_${S}_r$R}; OUT=$W/outputs/$NAME
 export HF_HUB_OFFLINE=1 PATH=$VENV/bin:$PATH ALFWORLD_DATA=$HOME/.cache/alfworld
 mkdir -p $W/logs
