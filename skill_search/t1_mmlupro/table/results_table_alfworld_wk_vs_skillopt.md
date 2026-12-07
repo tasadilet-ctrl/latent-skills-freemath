@@ -11,15 +11,15 @@
 | Qwen3.5-9B | No skill (thinking off) | 41.8 | – |
 |  | WikiSkill (thinking off) | **79.1** | +37.3 |
 |  | No skill (thinking off, SkillOpt runner) | 41.8 | – |
-|  | SkillOpt (thinking off) | running | – |
+|  | SkillOpt (thinking off) | **73.1** | +31.3 |
 |  | No skill (thinking on) | 46.3 | – |
 |  | SkillOpt (thinking on) | **78.4** | +32.1 |
 | Qwen3.8-27B | No skill (thinking off) | 66.4 | – |
 |  | WikiSkill (thinking off) | **85.1** | +18.7 |
-|  | No skill (thinking off, SkillOpt runner) | queued | – |
-|  | SkillOpt (thinking off) | queued | – |
+|  | No skill (thinking off, SkillOpt runner) | 67.2 | – |
+|  | SkillOpt (thinking off) | **88.8** | +21.6 |
 |  | No skill (thinking on) | 69.4 | – |
-|  | SkillOpt (thinking on) | queued | – |
+|  | SkillOpt (thinking on) | running | – |
 
 134 test games (valid_unseen), one run each, one test pass. Editor Qwen3.8-27B for both methods.
 WikiSkill (Adil's setup): 8 iterations, 18 val games, no temperature sent; no skill scored with its runner.

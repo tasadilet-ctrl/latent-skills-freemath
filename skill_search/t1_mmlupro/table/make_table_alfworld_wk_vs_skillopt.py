@@ -7,11 +7,11 @@ models = [
                   ("No skill (thinking off, SkillOpt runner)", 63, "SkillOpt (thinking off)", 103),
                   ("No skill (thinking on)", 69, "SkillOpt (thinking on)", 98)]),
  ("Qwen3.5-9B",  [("No skill (thinking off)", 56, "WikiSkill (thinking off)", 106),
-                  ("No skill (thinking off, SkillOpt runner)", 56, "SkillOpt (thinking off)", "running"),
+                  ("No skill (thinking off, SkillOpt runner)", 56, "SkillOpt (thinking off)", 98),
                   ("No skill (thinking on)", 62, "SkillOpt (thinking on)", 105)]),
  ("Qwen3.8-27B", [("No skill (thinking off)", 89, "WikiSkill (thinking off)", 114),
-                  ("No skill (thinking off, SkillOpt runner)", "queued", "SkillOpt (thinking off)", "queued"),
-                  ("No skill (thinking on)", 93, "SkillOpt (thinking on)", "queued")]),
+                  ("No skill (thinking off, SkillOpt runner)", 90, "SkillOpt (thinking off)", 119),
+                  ("No skill (thinking on)", 93, "SkillOpt (thinking on)", "running")]),
 ]
 pct = lambda n: f"{100 * n / N:.1f}"
 rows = []
