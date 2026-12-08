@@ -19,7 +19,7 @@
 |  | No skill (thinking off, SkillOpt runner) | 67.2 | – |
 |  | SkillOpt (thinking off) | **88.8** | +21.6 |
 |  | No skill (thinking on) | 69.4 | – |
-|  | SkillOpt (thinking on) | running | – |
+|  | SkillOpt (thinking on) | **85.8** | +16.4 |
 
 134 test games (valid_unseen), one run each, one test pass. Editor Qwen3.8-27B for both methods.
 WikiSkill (Adil's setup): 8 iterations, 18 val games, no temperature sent; no skill scored with its runner.

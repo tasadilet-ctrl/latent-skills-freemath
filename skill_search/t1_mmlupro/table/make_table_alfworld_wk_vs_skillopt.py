@@ -11,7 +11,7 @@ models = [
                   ("No skill (thinking on)", 62, "SkillOpt (thinking on)", 105)]),
  ("Qwen3.8-27B", [("No skill (thinking off)", 89, "WikiSkill (thinking off)", 114),
                   ("No skill (thinking off, SkillOpt runner)", 90, "SkillOpt (thinking off)", 119),
-                  ("No skill (thinking on)", 93, "SkillOpt (thinking on)", "running")]),
+                  ("No skill (thinking on)", 93, "SkillOpt (thinking on)", 115)]),
 ]
 pct = lambda n: f"{100 * n / N:.1f}"
 rows = []
