@@ -1,0 +1,93 @@
+"""Collect ALFWorld WikiSkill vs SkillOpt per-game results + training records on the box into one JSON (2026-12-09).
+Run on the box:  python3 collect_alfworld.py > alfworld_collected.json
+Per-game outcomes only (id, task type, solved, turns) -- no game text, no skills."""
+import glob
+import json
+import os
+import re
+from datetime import datetime
+
+H = os.path.expanduser("~")
+SO, WK, MQ = f"{H}/skillopt_work/outputs", f"{H}/wk_alf", f"{H}/t1_mq"
+SIZES = {"4B": ("4b", "q4b"), "9B": ("9b", "q9b"), "27B": ("27b", "q27b")}
+
+
+def jl(p):
+    return [json.loads(l) for l in open(p) if l.strip()]
+
+
+def so_cell(name):
+    rows = jl(f"{SO}/{name}/results.jsonl")
+    return {r["id"].replace("test:", ""): {"y": int(r["hard"]), "t": r["task_type"], "turns": r.get("n_turns")} for r in rows}
+
+
+def wk_cell(name):
+    rows = jl(f"{WK}/test/{name}/results.jsonl")
+    return {r["id"].replace("alf-test-", ""): {"y": int(r["score"] >= 1), "t": r["task_type"], "turns": None} for r in rows}
+
+
+def words(p):
+    txt = open(p).read()
+    return {"words": len(txt.split()), "chars": len(txt)}
+
+
+jobs = open(f"{MQ}/jobs.txt").read().splitlines()
+
+
+def job_hours(start_pat, end_pat):
+    def ts(line):
+        return datetime.strptime(line[:19], "%Y-%m-%d %H:%M:%S")
+    s = [l for l in jobs if re.search(start_pat, l)]
+    e = [l for l in jobs if re.search(end_pat, l)]
+    if not s or not e:
+        return None
+    return round((ts(e[-1]) - ts(s[-1])).total_seconds() / 3600, 1)
+
+
+def so_train(name):
+    d = f"{SO}/{name}"
+    hist = json.load(open(f"{d}/history.json"))
+    base = jl(f"{d}/selection_eval_baseline/results.jsonl")
+    tok = {"rollout": 0, "optimizer": 0}
+    for h in hist:
+        for k, v in h["tokens"].items():
+            tok["rollout" if k == "rollout" else "optimizer"] += v["prompt_tokens"] + v["completion_tokens"]
+    return {"val_n": len(base), "val_baseline": sum(int(r["hard"]) for r in base) / len(base),
+            "steps": [{"step": h["step"], "train": h["rollout_hard"], "val": h["selection_hard"], "action": h["action"],
+                       "skill_chars": h["candidate_skill_len"]} for h in hist],
+            "best": max(h["best_score"] for h in hist), "best_step": hist[-1]["best_step"],
+            "accepted": sum(h["action"].startswith("accept") for h in hist),
+            "tokens_M": {k: round(v / 1e6, 1) for k, v in tok.items()},
+            "sum_step_hours": round(sum(h["wall_time_s"] for h in hist) / 3600, 1)}
+
+
+def wk_train(s):
+    st = json.load(open(f"{WK}/{s}_r1/runs/state.json"))
+    hist = st["history"]
+    times = sorted(os.path.getmtime(p) for p in glob.glob(f"{WK}/{s}_r1/runs/*"))
+    return {"val_n": 18, "val_baseline": st["baseline"], "best": st["r_best"],
+            "steps": [{"step": h["iter"], "train": h["train_mean"], "val": h["r_val"], "accepted": h["accepted"],
+                       "proposal": h["proposal"][:60]} for h in hist],
+            "accepted": sum(bool(h["accepted"]) for h in hist), "iters": len(hist),
+            "unappliable": sum("unappliable" in h["proposal"] for h in hist)}
+
+
+out = {"cells": {}, "train": {}, "skills": {}}
+for S, (w, q) in SIZES.items():
+    out["cells"][f"WK-none-{S}"] = wk_cell(f"{w}_none")
+    out["cells"][f"WK-skill-{S}"] = wk_cell(f"{w}_r1")
+    out["cells"][f"SOoff-none-{S}"] = so_cell(f"alf_q35offtest_{q}_none")
+    out["cells"][f"SOoff-skill-{S}"] = so_cell(f"alf_q35offtest_{q}_r1")
+    out["cells"][f"SOon-none-{S}"] = so_cell(f"alf_q35test_{q}_none")
+    out["cells"][f"SOon-skill-{S}"] = so_cell(f"alf_q35test_{q}_r1")
+    out["cells"][f"WKx-skill-{S}"] = so_cell(f"alf_q35offtest_{q}_wk")      # WikiSkill skill, SkillOpt runner
+    out["cells"][f"INIT-skill-{S}"] = so_cell(f"alf_q35offtest_{q}_init")   # SkillOpt's initial.md alone
+    out["train"][f"WK-{S}"] = wk_train(w)
+    out["train"][f"SOoff-{S}"] = so_train(f"alf_q35off_{q}_r1")
+    out["train"][f"SOon-{S}"] = so_train(f"alf_q35_{q}_r1")
+    out["train"][f"SOoff-{S}"]["hours"] = job_hours(f"alf_q35off train {q} r1 start", f"alf_q35off train {q} r1 rc=")
+    out["train"][f"SOon-{S}"]["hours"] = job_hours(f"alf_q35 train1? {q} r1 start", f"alf_q35 train1? {q} r1 rc=")
+    out["skills"][f"WK-{S}"] = words(f"{WK}/{w}_r1/final_skills.md")
+    out["skills"][f"SOoff-{S}"] = words(f"{MQ}/skills_alf_q35off/{q}_r1.md")
+    out["skills"][f"SOon-{S}"] = words(f"{MQ}/skills_alf_q35/{q}_r1.md")
+print(json.dumps(out))

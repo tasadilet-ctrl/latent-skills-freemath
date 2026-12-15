@@ -1,0 +1,284 @@
+"""ALFWorld WikiSkill vs SkillOpt -- full text report in the style of RESULTS_TABLE.txt (2026-12-09).
+  python3 report_alfworld.py alfworld_collected.json   -> RESULTS_ALFWORLD.txt (+ .png render)
+Input: collect_alfworld.py output (per-game outcomes on the 134 valid_unseen games + training records)."""
+import json
+import sys
+from math import comb
+
+D = json.load(open(sys.argv[1]))
+C, T, SK = D["cells"], D["train"], D["skills"]
+SIZES = ["4B", "9B", "27B"]
+MODEL = {"4B": "Qwen3.5-4B", "9B": "Qwen3.5-9B", "27B": "Qwen3.8-27B"}
+ARMS = [("WK", "WikiSkill  think off"), ("SOoff", "SkillOpt   think off"), ("SOon", "SkillOpt   think on ")]
+W = 114
+out = []
+p = out.append
+
+
+def acc(cell):
+    v = C[cell]
+    return 100 * sum(x["y"] for x in v.values()) / len(v)
+
+
+def mcnemar(a, b):
+    """exact two-sided McNemar on paired games; returns (b gained, b lost, p)"""
+    A, B = C[a], C[b]
+    g = sum(1 for k in A if A[k]["y"] == 0 and B[k]["y"] == 1)
+    l = sum(1 for k in A if A[k]["y"] == 1 and B[k]["y"] == 0)
+    n = g + l
+    pv = 1.0 if n == 0 else min(1.0, 2 * sum(comb(n, k) for k in range(min(g, l) + 1)) / 2 ** n)
+    return g, l, pv
+
+
+def pf(pv):
+    s = f"{pv:.3f}" if pv >= 0.001 else "<.001"
+    return s + ("*" if pv < 0.05 / 9 else " ")
+
+
+def pf12(pv):  # Bonferroni over the 12 head-to-head tests
+    return (f"{pv:.3f}" if pv >= 0.001 else "<.001") + ("*" if pv < 0.05 / 12 else " ")
+
+
+def rule(ch="-"):
+    p(ch * W)
+
+
+def head(t):
+    p(""); rule(); p(t); rule()
+
+
+rule("=")
+p(" ALFWORLD: DO TEXT SKILLS BEAT NO SKILL?  WikiSkill vs SkillOpt, Qwen3.5-4B / 9B / Qwen3.8-27B")
+rule("=")
+p(" 134 test games (valid_unseen, SkillOpt's alfworld_path_split), one training run per cell, one test pass.")
+p(" Skill editor Qwen3.8-27B for both methods. Up to 50 actions per game. Solved = game won (hard).")
+
+# ---------------------------------------------------------------- headline
+head("THE HEADLINE")
+d = {(a, s): acc(f"{a}-skill-{s}") - acc(f"{a}-none-{s}") for a, _ in ARMS for s in SIZES}
+ps = {(a, s): mcnemar(f"{a}-none-{s}", f"{a}-skill-{s}")[2] for a, _ in ARMS for s in SIZES}
+p(f"  9 of 9 skill cells beat their no-skill baseline, by +{min(d.values()):.1f} to +{max(d.values()):.1f} points.")
+p(f"  All 9 are significant on paired McNemar (largest p = {max(ps.values()):.1e}; Bonferroni threshold for 9")
+GG = sum(mcnemar(f"{a}-none-{s}", f"{a}-skill-{s}")[0] for a, _ in ARMS for s in SIZES)
+LL = sum(mcnemar(f"{a}-none-{s}", f"{a}-skill-{s}")[1] for a, _ in ARMS for s in SIZES)
+p(f"  tests = 0.0056). Over all cells skills newly solve {GG} games and break {LL} ({GG / LL:.0f} to 1).")
+p("")
+h2h = {s: mcnemar(f"WK-skill-{s}", f"SOoff-skill-{s}") for s in SIZES}
+p("  Which METHOD is better is NOT settled. In ONE runner (see SAME RUNNER) SkillOpt wins at 4B, WikiSkill")
+p("  wins at 9B, 27B ties. And SkillOpt starts from a hand-written skill that alone gives " +
+  "/".join(f"{acc(f'INIT-skill-{s}') - acc(f'SOoff-none-{s}'):+.1f}" for s in SIZES) + " points;")
+p("  WikiSkill starts from nothing. Even a fixed 516-word recipe skill beats no skill significantly.")
+
+# ---------------------------------------------------------------- accuracy matrix
+head("ACCURACY %  (solved/134)")
+p(f"  {'model':<13}" + "".join(f"{lab.split()[0]+' '+lab.split()[2]:>24}" for _, lab in ARMS))
+p(f"  {'':<13}" + "".join(f"{'none':>12}{'skill':>12}" for _ in ARMS))
+for s in SIZES:
+    row = f"  {MODEL[s]:<13}"
+    for a, _ in ARMS:
+        for c in ("none", "skill"):
+            cell = f"{a}-{c}-{s}"
+            row += f"{acc(cell):>6.1f}({sum(x['y'] for x in C[cell].values()):>3})" + "  "
+    p(row)
+p("")
+p("  WikiSkill cells use Adil's WikiSkill runner (thinking off), SkillOpt cells use SkillOpt's runner")
+p("  (eval_only.py). Each skill is compared with the no-skill cell from ITS OWN runner and thinking setting.")
+
+# ---------------------------------------------------------------- deltas
+head("DELTA vs that pair's no-skill baseline   [games newly solved / newly failed]  (exact McNemar p)")
+p(f"  {'model':<13}" + "".join(f"{lab:>29}" for _, lab in ARMS))
+for s in SIZES:
+    row = f"  {MODEL[s]:<13}"
+    for a, _ in ARMS:
+        g, l, pv = mcnemar(f"{a}-none-{s}", f"{a}-skill-{s}")
+        row += f"{d[(a, s)]:>+9.1f} [{g:>2}/{l:>2}] ({pf(pv)})"
+    p(row)
+p("")
+p("  * = significant after Bonferroni over the 9 cells (p < 0.0056).")
+G = sum(mcnemar(f"{a}-none-{s}", f"{a}-skill-{s}")[0] for a, _ in ARMS for s in SIZES)
+L = sum(mcnemar(f"{a}-none-{s}", f"{a}-skill-{s}")[1] for a, _ in ARMS for s in SIZES)
+p(f"  Summed over cells: {G} games newly solved vs {L} newly failed. A skill is not free: it breaks")
+p(f"  ~{L / 9:.0f} games per cell that the model solved without it (sampling at T=1 contributes some of this).")
+
+# ---------------------------------------------------------------- head to head
+head("HEAD-TO-HEAD ON THE SAME 134 GAMES   (B - A, [B only / A only], exact McNemar p)")
+pairs = [("WK-none-{s}", "SOoff-none-{s}", "runner effect, no skill    WikiSkill -> SkillOpt runner"),
+         ("WK-skill-{s}", "SOoff-skill-{s}", "method, thinking off       WikiSkill -> SkillOpt"),
+         ("SOoff-none-{s}", "SOon-none-{s}", "thinking, no skill         off -> on (SkillOpt runner)"),
+         ("SOoff-skill-{s}", "SOon-skill-{s}", "thinking, with skill       off -> on (SkillOpt)")]
+p(f"  {'comparison':<55}" + "".join(f"{MODEL[s]:>15}" for s in SIZES))
+for a, b, lab in pairs:
+    row = f"  {lab:<55}"
+    for s in SIZES:
+        A, B = a.format(s=s), b.format(s=s)
+        g, l, pv = mcnemar(A, B)
+        row += f"{acc(B) - acc(A):>+6.1f} ({pf12(pv)})"
+    p(row)
+    row = f"  {'':<55}"
+    for s in SIZES:
+        g, l, _ = mcnemar(a.format(s=s), b.format(s=s))
+        row += f"{'[' + str(g) + '/' + str(l) + ']':>15}"
+    p(row)
+p("")
+p("  * = significant after Bonferroni over these 12 tests (p < 0.0042). Only one comparison passes:")
+p("  SkillOpt over WikiSkill at 4B. On 134 paired games a difference of ~5 points is noise; it takes")
+p("  roughly 10+ points with lopsided discordant games to reach significance.")
+gdiff = {s: (acc(f"SOoff-skill-{s}") - acc(f"SOoff-none-{s}")) - (acc(f"WK-skill-{s}") - acc(f"WK-none-{s}")) for s in SIZES}
+p("  Delta-of-deltas (SkillOpt gain minus WikiSkill gain, thinking off): " +
+  "   ".join(f"{s} {gdiff[s]:+.1f}" for s in SIZES))
+
+# ---------------------------------------------------------------- same runner (step 1)
+head("SAME RUNNER  (all in SkillOpt's runner, thinking off; B - A [B only / A only] (exact McNemar p))")
+p("  none     = no skill                       init = SkillOpt's hand-written STARTING skill (initial.md,")
+p("  WikiSkill = WikiSkill's final skill       516 words: a step recipe per task type), before any training")
+p("  SkillOpt = SkillOpt's final skill (trained FROM init)")
+p("")
+p(f"  {'':<34}" + "".join(f"{MODEL[s]:>22}" for s in SIZES))
+p(f"  {'accuracy  none':<34}" + "".join(f"{acc(f'SOoff-none-{s}'):>22.1f}" for s in SIZES))
+p(f"  {'          init (no training)':<34}" + "".join(f"{acc(f'INIT-skill-{s}'):>22.1f}" for s in SIZES))
+p(f"  {'          WikiSkill':<34}" + "".join(f"{acc(f'WKx-skill-{s}'):>22.1f}" for s in SIZES))
+p(f"  {'          SkillOpt':<34}" + "".join(f"{acc(f'SOoff-skill-{s}'):>22.1f}" for s in SIZES))
+p("")
+cmp_ = [("SOoff-none-{s}", "INIT-skill-{s}", "init vs none"),
+        ("SOoff-none-{s}", "WKx-skill-{s}", "WikiSkill vs none"),
+        ("INIT-skill-{s}", "SOoff-skill-{s}", "SkillOpt vs init (= its training)"),
+        ("INIT-skill-{s}", "WKx-skill-{s}", "WikiSkill vs init"),
+        ("WKx-skill-{s}", "SOoff-skill-{s}", "SkillOpt vs WikiSkill  <- METHOD"),
+        ("WK-skill-{s}", "WKx-skill-{s}", "WikiSkill skill: own -> SO runner")]
+for a, b, lab in cmp_:
+    row = f"  {lab:<34}"
+    for s in SIZES:
+        A, B = a.format(s=s), b.format(s=s)
+        g, l, pv = mcnemar(A, B)
+        row += f"{acc(B) - acc(A):>+7.1f} [{g:>2}/{l:>2}] ({pf12(pv)})"
+    p(row)
+p("")
+share = [100 * (acc(f"INIT-skill-{s}") - acc(f"SOoff-none-{s}")) / (acc(f"SOoff-skill-{s}") - acc(f"SOoff-none-{s}")) for s in SIZES]
+p("  * = p < 0.0042 (same Bonferroni threshold as the head-to-head section).")
+p("  1. The runner was NOT the reason for the gap: moving WikiSkill's skills into SkillOpt's runner")
+p("     changes them by " + "/".join(f"{acc(f'WKx-skill-{s}') - acc(f'WK-skill-{s}'):+.1f}" for s in SIZES) + " (none significant after correction).")
+p("  2. SkillOpt's hand-written STARTING skill does most of SkillOpt's work: init alone gives " +
+  "/".join(f"{acc(f'INIT-skill-{s}') - acc(f'SOoff-none-{s}'):+.1f}" for s in SIZES) + ",")
+p("     i.e. " + "/".join(f"{x:.0f}%" for x in share) + " of SkillOpt's total gain. SkillOpt's training adds " +
+  "/".join(f"{acc(f'SOoff-skill-{s}') - acc(f'INIT-skill-{s}'):+.1f}" for s in SIZES) + " on top")
+p("     (significant only at 4B).")
+p("  3. Same runner, the method ranking FLIPS with model size: SkillOpt wins at 4B, WikiSkill wins at 9B")
+p("     (both significant), 27B is a tie. With n = 1 run per cell this looks like training luck, not a")
+p("     method property -- e.g. WikiSkill's 4B training wasted 4/7 iterations and scored below init (n.s.).")
+p("  => To compare METHODS, SkillOpt must start from an empty skill as WikiSkill does (step 2), and both")
+p("     need repeat runs. 'A hand-written 516-word recipe skill' is itself a strong baseline row.")
+
+# ---------------------------------------------------------------- task types
+head("BY TASK TYPE   accuracy %, none -> skill")
+types = sorted({x["t"] for x in C["WK-none-4B"].values()})
+short = {"look_at_obj_in_light": "look", "pick_and_place_simple": "pick", "pick_clean_then_place_in_recep": "clean",
+         "pick_cool_then_place_in_recep": "cool", "pick_heat_then_place_in_recep": "heat",
+         "pick_two_obj_and_place": "pick2"}
+nt = {t: sum(1 for x in C["WK-none-4B"].values() if x["t"] == t) for t in types}
+
+
+TYPE = {k: x["t"] for k, x in C["WK-none-4B"].items()}  # same games in every cell; one label differs by runner
+
+
+def tacc(cell, t):
+    v = [x["y"] for k, x in C[cell].items() if TYPE[k] == t]
+    return 100 * sum(v) / len(v)
+
+
+for s in SIZES:
+    p(f"  {MODEL[s]:<13}" + "".join(f"{short[t] + ' (' + str(nt[t]) + ')':>14}" for t in types))
+    for a, lab in ARMS:
+        p(f"    {lab.split()[0] + ' ' + lab.split()[2]:<15}" + "".join(
+            f"{tacc(f'{a}-none-{s}', t):>6.0f}->{tacc(f'{a}-skill-{s}', t):>3.0f}  " for t in types))
+p("")
+hard_t = min(types, key=lambda t: sum(tacc(f"{a}-none-{s}", t) for a, _ in ARMS for s in SIZES))
+p(f"  Hardest type with no skill: {short[hard_t]} ({hard_t}). Per-type cells hold 17-31 games, so a")
+p("  single game moves a cell by 3-6 points; read these as direction, not size.")
+p(f"  Skills HURT pick2 (two objects) at 4B: WikiSkill {tacc('WK-none-4B', 'pick_two_obj_and_place'):.0f}->"
+  f"{tacc('WK-skill-4B', 'pick_two_obj_and_place'):.0f}, SkillOpt-on {tacc('SOon-none-4B', 'pick_two_obj_and_place'):.0f}->"
+  f"{tacc('SOon-skill-4B', 'pick_two_obj_and_place'):.0f}; also WikiSkill 4B pick {tacc('WK-none-4B', 'pick_and_place_simple'):.0f}->"
+  f"{tacc('WK-skill-4B', 'pick_and_place_simple'):.0f}.")
+p("  The biggest gains are on cool/heat/clean, the")
+p("  multi-step tasks (find -> transform with fridge/microwave/sink -> place) that the small models mostly fail.")
+
+# ---------------------------------------------------------------- turns
+head("ACTIONS PER GAME  (SkillOpt runner only; WikiSkill's runner does not log turns)")
+p(f"  {'':<26}" + "".join(f"{MODEL[s]:>22}" for s in SIZES))
+p(f"  {'':<26}" + "".join(f"{'none':>11}{'skill':>11}" for s in SIZES))
+for a, lab in ARMS[1:]:
+    for which, f in (("all games", lambda x: True), ("solved games", lambda x: x["y"] == 1)):
+        row = f"  {lab[11:].strip() + ', ' + which:<26}"
+        for s in SIZES:
+            for c in ("none", "skill"):
+                v = [x["turns"] for x in C[f"{a}-{c}-{s}"].values() if f(x) and x["turns"] is not None]
+                row += f"{sum(v) / len(v):>11.1f}"
+        p(row)
+p("")
+p("  Skills make solved games shorter as well as more frequent: the skill-using player wastes fewer actions.")
+
+# ---------------------------------------------------------------- training
+head("TRAINING RECORD")
+p(f"  {'arm':<22}{'model':<13}{'val n':>6}{'val base':>9}{'val best':>9}{'@step':>6}{'accepted':>10}"
+  f"{'unappl.':>8}{'skill words':>12}{'hours':>7}{'tok (M)':>9}")
+for a, lab in ARMS:
+    for s in SIZES:
+        t = T[f"{a}-{s}"]
+        n_it = t.get("iters", len(t["steps"]))
+        best_step = t.get("best_step")
+        if best_step is None:
+            best_step = next((st["step"] for st in t["steps"] if st.get("val") == t["best"]), "-")
+        hrs = t.get("hours")
+        tok = t.get("tokens_M")
+        p(f"  {lab:<22}{MODEL[s]:<13}{t['val_n']:>6}{100 * t['val_baseline']:>9.1f}{100 * t['best']:>9.1f}"
+          f"{best_step!s:>6}{str(t['accepted']) + '/' + str(n_it):>10}{t.get('unappliable', 0):>8}"
+          f"{SK[f'{a}-{s}']['words']:>12}{(f'{hrs:.1f}' if hrs else '-'):>7}"
+          f"{(f"{tok['rollout'] + tok['optimizer']:.0f}" if tok else '-'):>9}")
+p("")
+p("  val = selection split used to accept/reject edits (WikiSkill 18 games, SkillOpt 140 valid_seen games).")
+p("  accepted = edits that passed validation / iterations run. unappl. = WikiSkill patches whose")
+p("  'replace' target was not found in the skill (wasted iterations). hours = wall clock of training on the")
+p("  box (SkillOpt thinking-on 27B trained on ONE GPU, all others on two). tok = rollout + editor tokens.")
+p("")
+def rng(xs):
+    return f"{min(xs):+.0f} to {max(xs):+.0f}"
+vg = {a: [100 * (T[f"{a}-{s}"]["best"] - T[f"{a}-{s}"]["val_baseline"]) for s in SIZES] for a, _ in ARMS}
+tg = {a: [d[(a, s)] for s in SIZES] for a, _ in ARMS}
+vb = [100 * T[f"{a}-{s}"]["val_baseline"] for a in ("SOoff", "SOon") for s in SIZES]
+tb = [acc(f"{a}-none-{s}") for a in ("SOoff", "SOon") for s in SIZES]
+p(f"  Val -> test: WikiSkill's 18-game val gains ({rng(vg['WK'])}) overstate its test gains ({rng(tg['WK'])});")
+p(f"  with 18 games one game = 5.6 points. SkillOpt's 140-game val gains ({rng(vg['SOoff'] + vg['SOon'])}) understate")
+p(f"  its test gains ({rng(tg['SOoff'] + tg['SOon'])}), partly because valid_seen starts higher with no skill")
+p(f"  ({min(vb):.0f}-{max(vb):.0f}% vs {min(tb):.0f}-{max(tb):.0f}% on test), and because SkillOpt's 'val base' is the hand-written")
+p("  starting skill (initial.md), not no skill: its val gain is what TRAINING added over that skill.")
+gap = {s: 100 * (T[f"SOon-{s}"]["best"] - T[f"SOon-{s}"]["val_baseline"]) for s in SIZES}
+
+# ---------------------------------------------------------------- caveats
+head("WHAT THIS TABLE CAN AND CANNOT SAY")
+for line in [
+    "CAN:    skills help on ALFWorld, for both methods, all three models, both thinking settings.",
+    "CANNOT: rank WikiSkill vs SkillOpt. The two differ in runner/prompt (SkillOpt lists admissible",
+    "        actions), training budget (8 iterations x 18 val games vs 4 epochs x 140 val games),",
+    "        temperature (server default vs 1.0) -- and n = 1 run per cell. Earlier audits found that",
+    "        reruns with another seed do not reproduce cell values exactly.",
+    "CANNOT: say thinking on beats off (or vice versa): " + "/".join(f"{acc(f'SOon-none-{s}') - acc(f'SOoff-none-{s}'):+.1f}" for s in SIZES)
+    + " with no skill, " + "/".join(f"{acc(f'SOon-skill-{s}') - acc(f'SOoff-skill-{s}'):+.1f}" for s in SIZES) + " with skill,",
+    "        none significant.",
+    "NOT COMPARABLE to the WikiSkill paper's ALFWorld numbers: different harness, model versions,",
+    "        and the paper reports 3 runs.",
+    "TO FIRM UP the method comparison: 2 more training runs per cell (several GPU-days), or at least",
+    "        re-test each final skill 2 more times to separate test-sampling noise from training noise.",
+]:
+    p("  " + line)
+rule("=")
+
+txt = "\n".join(out) + "\n"
+open("RESULTS_ALFWORLD.txt", "w").write(txt)
+print(txt)
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+lines = txt.splitlines()
+fig = plt.figure(figsize=(W * 0.085, len(lines) * 0.165 + 0.3))
+fig.text(0.01, 0.995, txt, family="DejaVu Sans Mono", fontsize=9, va="top", ha="left")
+fig.savefig("RESULTS_ALFWORLD.png", dpi=150, facecolor="white")

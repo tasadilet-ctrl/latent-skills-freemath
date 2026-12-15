@@ -1,0 +1,165 @@
+==================================================================================================================
+ ALFWORLD: DO TEXT SKILLS BEAT NO SKILL?  WikiSkill vs SkillOpt, Qwen3.5-4B / 9B / Qwen3.8-27B
+==================================================================================================================
+ 134 test games (valid_unseen, SkillOpt's alfworld_path_split), one training run per cell, one test pass.
+ Skill editor Qwen3.8-27B for both methods. Up to 50 actions per game. Solved = game won (hard).
+
+------------------------------------------------------------------------------------------------------------------
+THE HEADLINE
+------------------------------------------------------------------------------------------------------------------
+  9 of 9 skill cells beat their no-skill baseline, by +16.4 to +37.3 points.
+  All 9 are significant on paired McNemar (largest p = 4.7e-04; Bonferroni threshold for 9
+  tests = 0.0056). Over all cells skills newly solve 349 games and break 44 (8 to 1).
+
+  Which METHOD is better is NOT settled. In ONE runner (see SAME RUNNER) SkillOpt wins at 4B, WikiSkill
+  wins at 9B, 27B ties. And SkillOpt starts from a hand-written skill that alone gives +17.2/+28.4/+14.9 points;
+  WikiSkill starts from nothing. Even a fixed 516-word recipe skill beats no skill significantly.
+
+------------------------------------------------------------------------------------------------------------------
+ACCURACY %  (solved/134)
+------------------------------------------------------------------------------------------------------------------
+  model                   WikiSkill off            SkillOpt off             SkillOpt on
+                       none       skill        none       skill        none       skill
+  Qwen3.5-4B     41.8( 56)    60.4( 81)    47.0( 63)    76.9(103)    51.5( 69)    73.1( 98)  
+  Qwen3.5-9B     41.8( 56)    79.1(106)    41.8( 56)    73.1( 98)    46.3( 62)    78.4(105)  
+  Qwen3.8-27B    66.4( 89)    85.1(114)    67.2( 90)    88.8(119)    69.4( 93)    85.8(115)  
+
+  WikiSkill cells use Adil's WikiSkill runner (thinking off), SkillOpt cells use SkillOpt's runner
+  (eval_only.py). Each skill is compared with the no-skill cell from ITS OWN runner and thinking setting.
+
+------------------------------------------------------------------------------------------------------------------
+DELTA vs that pair's no-skill baseline   [games newly solved / newly failed]  (exact McNemar p)
+------------------------------------------------------------------------------------------------------------------
+  model                 WikiSkill  think off         SkillOpt   think off         SkillOpt   think on 
+  Qwen3.5-4B       +18.7 [37/12] (<.001*)    +29.9 [48/ 8] (<.001*)    +21.6 [38/ 9] (<.001*)
+  Qwen3.5-9B       +37.3 [52/ 2] (<.001*)    +31.3 [43/ 1] (<.001*)    +32.1 [46/ 3] (<.001*)
+  Qwen3.8-27B      +18.7 [30/ 5] (<.001*)    +21.6 [31/ 2] (<.001*)    +16.4 [24/ 2] (<.001*)
+
+  * = significant after Bonferroni over the 9 cells (p < 0.0056).
+  Summed over cells: 349 games newly solved vs 44 newly failed. A skill is not free: it breaks
+  ~5 games per cell that the model solved without it (sampling at T=1 contributes some of this).
+
+------------------------------------------------------------------------------------------------------------------
+HEAD-TO-HEAD ON THE SAME 134 GAMES   (B - A, [B only / A only], exact McNemar p)
+------------------------------------------------------------------------------------------------------------------
+  comparison                                                  Qwen3.5-4B     Qwen3.5-9B    Qwen3.8-27B
+  runner effect, no skill    WikiSkill -> SkillOpt runner  +5.2 (0.281 )  +0.0 (1.000 )  +0.7 (1.000 )
+                                                                 [19/12]        [11/11]        [14/13]
+  method, thinking off       WikiSkill -> SkillOpt        +16.4 (<.001*)  -6.0 (0.115 )  +3.7 (0.302 )
+                                                                  [29/7]         [6/14]         [10/5]
+  thinking, no skill         off -> on (SkillOpt runner)   +4.5 (0.377 )  +4.5 (0.327 )  +2.2 (0.690 )
+                                                                 [19/13]        [16/10]        [14/11]
+  thinking, with skill       off -> on (SkillOpt)          -3.7 (0.458 )  +5.2 (0.189 )  -3.0 (0.424 )
+                                                                 [12/17]         [14/7]          [5/9]
+
+  * = significant after Bonferroni over these 12 tests (p < 0.0042). Only one comparison passes:
+  SkillOpt over WikiSkill at 4B. On 134 paired games a difference of ~5 points is noise; it takes
+  roughly 10+ points with lopsided discordant games to reach significance.
+  Delta-of-deltas (SkillOpt gain minus WikiSkill gain, thinking off): 4B +11.2   9B -6.0   27B +3.0
+
+------------------------------------------------------------------------------------------------------------------
+SAME RUNNER  (all in SkillOpt's runner, thinking off; B - A [B only / A only] (exact McNemar p))
+------------------------------------------------------------------------------------------------------------------
+  none     = no skill                       init = SkillOpt's hand-written STARTING skill (initial.md,
+  WikiSkill = WikiSkill's final skill       516 words: a step recipe per task type), before any training
+  SkillOpt = SkillOpt's final skill (trained FROM init)
+
+                                                Qwen3.5-4B            Qwen3.5-9B           Qwen3.8-27B
+  accuracy  none                                      47.0                  41.8                  67.2
+            init (no training)                        64.2                  70.1                  82.1
+            WikiSkill                                 57.5                  85.8                  83.6
+            SkillOpt                                  76.9                  73.1                  88.8
+
+  init vs none                        +17.2 [37/14] (0.002*)  +28.4 [44/ 6] (<.001*)  +14.9 [27/ 7] (<.001*)
+  WikiSkill vs none                   +10.4 [32/18] (0.065 )  +44.0 [60/ 1] (<.001*)  +16.4 [27/ 5] (<.001*)
+  SkillOpt vs init (= its training)   +12.7 [24/ 7] (0.003*)   +3.0 [15/11] (0.557 )   +6.7 [14/ 5] (0.064 )
+  WikiSkill vs init                    -6.7 [10/19] (0.136 )  +15.7 [25/ 4] (<.001*)   +1.5 [12/10] (0.832 )
+  SkillOpt vs WikiSkill  <- METHOD    +19.4 [30/ 4] (<.001*)  -12.7 [ 2/19] (<.001*)   +5.2 [11/ 4] (0.118 )
+  WikiSkill skill: own -> SO runner    -3.0 [12/16] (0.572 )   +6.7 [11/ 2] (0.022 )   -1.5 [ 3/ 5] (0.727 )
+
+  * = p < 0.0042 (same Bonferroni threshold as the head-to-head section).
+  1. The runner was NOT the reason for the gap: moving WikiSkill's skills into SkillOpt's runner
+     changes them by -3.0/+6.7/-1.5 (none significant after correction).
+  2. SkillOpt's hand-written STARTING skill does most of SkillOpt's work: init alone gives +17.2/+28.4/+14.9,
+     i.e. 58%/90%/69% of SkillOpt's total gain. SkillOpt's training adds +12.7/+3.0/+6.7 on top
+     (significant only at 4B).
+  3. Same runner, the method ranking FLIPS with model size: SkillOpt wins at 4B, WikiSkill wins at 9B
+     (both significant), 27B is a tie. With n = 1 run per cell this looks like training luck, not a
+     method property -- e.g. WikiSkill's 4B training wasted 4/7 iterations and scored below init (n.s.).
+  => To compare METHODS, SkillOpt must start from an empty skill as WikiSkill does (step 2), and both
+     need repeat runs. 'A hand-written 516-word recipe skill' is itself a strong baseline row.
+
+------------------------------------------------------------------------------------------------------------------
+BY TASK TYPE   accuracy %, none -> skill
+------------------------------------------------------------------------------------------------------------------
+  Qwen3.5-4B        look (18)     pick (24)    clean (31)     cool (21)     heat (23)    pick2 (17)
+    WikiSkill off      50-> 83      83-> 71      35-> 61      10-> 62      13-> 48      65-> 35  
+    SkillOpt off       39->100      79-> 88      52-> 74      24-> 67      26-> 70      59-> 65  
+    SkillOpt on        50-> 89      75-> 79      45-> 71      43-> 76      30-> 70      71-> 53  
+  Qwen3.5-9B        look (18)     pick (24)    clean (31)     cool (21)     heat (23)    pick2 (17)
+    WikiSkill off      61->100      79-> 88      19-> 68      10-> 81      26-> 74      71-> 71  
+    SkillOpt off       56-> 94      83-> 88      26-> 68      10-> 62      26-> 61      59-> 71  
+    SkillOpt on        56-> 89      79-> 88      32-> 71      33-> 81      22-> 70      65-> 76  
+  Qwen3.8-27B       look (18)     pick (24)    clean (31)     cool (21)     heat (23)    pick2 (17)
+    WikiSkill off      72-> 83      83-> 83      61-> 84      67-> 95      48-> 83      71-> 82  
+    SkillOpt off       67-> 83      88-> 92      65-> 94      67-> 95      48-> 83      71-> 82  
+    SkillOpt on        56-> 78      92->100      65-> 87      81-> 95      57-> 78      65-> 71  
+
+  Hardest type with no skill: heat (pick_heat_then_place_in_recep). Per-type cells hold 17-31 games, so a
+  single game moves a cell by 3-6 points; read these as direction, not size.
+  Skills HURT pick2 (two objects) at 4B: WikiSkill 65->35, SkillOpt-on 71->53; also WikiSkill 4B pick 83->71.
+  The biggest gains are on cool/heat/clean, the
+  multi-step tasks (find -> transform with fridge/microwave/sink -> place) that the small models mostly fail.
+
+------------------------------------------------------------------------------------------------------------------
+ACTIONS PER GAME  (SkillOpt runner only; WikiSkill's runner does not log turns)
+------------------------------------------------------------------------------------------------------------------
+                                        Qwen3.5-4B            Qwen3.5-9B           Qwen3.8-27B
+                                   none      skill       none      skill       none      skill
+  think off, all games             35.9       22.9       36.3       24.2       28.8       14.9
+  think off, solved games          20.1       14.8       17.1       14.8       18.5       10.5
+  think on, all games              33.6       24.6       35.6       21.9       24.8       16.9
+  think on, solved games           18.2       15.3       18.9       14.1       13.7       11.4
+
+  Skills make solved games shorter as well as more frequent: the skill-using player wastes fewer actions.
+
+------------------------------------------------------------------------------------------------------------------
+TRAINING RECORD
+------------------------------------------------------------------------------------------------------------------
+  arm                   model         val n val base val best @step  accepted unappl. skill words  hours  tok (M)
+  WikiSkill  think off  Qwen3.5-4B       18     33.3     55.6     3       2/7       4        1243      -        -
+  WikiSkill  think off  Qwen3.5-9B       18     50.0     94.4     1       1/7       0         700      -        -
+  WikiSkill  think off  Qwen3.8-27B      18     72.2     94.4     6       3/8       0        1448      -        -
+  SkillOpt   think off  Qwen3.5-4B      140     65.7     79.3     3       3/4       0        2002   28.1       76
+  SkillOpt   think off  Qwen3.5-9B      140     67.9     70.0     1       1/4       0         839   17.9       55
+  SkillOpt   think off  Qwen3.8-27B     140     86.4     92.9     3       2/4       0        1505    4.6       26
+  SkillOpt   think on   Qwen3.5-4B      140     67.1     75.7     1       1/4       0         871   32.0       88
+  SkillOpt   think on   Qwen3.5-9B      140     57.9     77.1     3       2/4       0        2201   25.5       68
+  SkillOpt   think on   Qwen3.8-27B     140     85.7     88.6     1       1/4       0         696   23.3       34
+
+  val = selection split used to accept/reject edits (WikiSkill 18 games, SkillOpt 140 valid_seen games).
+  accepted = edits that passed validation / iterations run. unappl. = WikiSkill patches whose
+  'replace' target was not found in the skill (wasted iterations). hours = wall clock of training on the
+  box (SkillOpt thinking-on 27B trained on ONE GPU, all others on two). tok = rollout + editor tokens.
+
+  Val -> test: WikiSkill's 18-game val gains (+22 to +44) overstate its test gains (+19 to +37);
+  with 18 games one game = 5.6 points. SkillOpt's 140-game val gains (+2 to +19) understate
+  its test gains (+16 to +32), partly because valid_seen starts higher with no skill
+  (58-86% vs 42-69% on test), and because SkillOpt's 'val base' is the hand-written
+  starting skill (initial.md), not no skill: its val gain is what TRAINING added over that skill.
+
+------------------------------------------------------------------------------------------------------------------
+WHAT THIS TABLE CAN AND CANNOT SAY
+------------------------------------------------------------------------------------------------------------------
+  CAN:    skills help on ALFWorld, for both methods, all three models, both thinking settings.
+  CANNOT: rank WikiSkill vs SkillOpt. The two differ in runner/prompt (SkillOpt lists admissible
+          actions), training budget (8 iterations x 18 val games vs 4 epochs x 140 val games),
+          temperature (server default vs 1.0) -- and n = 1 run per cell. Earlier audits found that
+          reruns with another seed do not reproduce cell values exactly.
+  CANNOT: say thinking on beats off (or vice versa): +4.5/+4.5/+2.2 with no skill, -3.7/+5.2/-3.0 with skill,
+          none significant.
+  NOT COMPARABLE to the WikiSkill paper's ALFWorld numbers: different harness, model versions,
+          and the paper reports 3 runs.
+  TO FIRM UP the method comparison: 2 more training runs per cell (several GPU-days), or at least
+          re-test each final skill 2 more times to separate test-sampling noise from training noise.
+==================================================================================================================
