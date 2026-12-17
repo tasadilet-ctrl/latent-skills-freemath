@@ -68,6 +68,10 @@ p("  Which METHOD is better is NOT settled. In ONE runner (see SAME RUNNER) Skil
 p("  wins at 9B, 27B ties. And SkillOpt starts from a hand-written skill that alone gives " +
   "/".join(f"{acc(f'INIT-skill-{s}') - acc(f'SOoff-none-{s}'):+.1f}" for s in SIZES) + " points;")
 p("  WikiSkill starts from nothing. Even a fixed 516-word recipe skill beats no skill significantly.")
+p("")
+p("  The same skills as STEERING VECTORS (Adil's pipeline) do nothing measurable: " +
+  "/".join(f"{acc(f'EMB-nothing-{s}') - acc(f'EMB-eagernone-{s}'):+.1f}" for s in SIZES) + " vs no skill,")
+p("  equal to a content-free control vector (see EMBEDDING SKILLS). Skills work as text, not as vectors.")
 
 # ---------------------------------------------------------------- accuracy matrix
 head("ACCURACY %  (solved/134)")
@@ -168,6 +172,51 @@ p("     method property -- e.g. WikiSkill's 4B training wasted 4/7 iterations an
 p("  => To compare METHODS, SkillOpt must start from an empty skill as WikiSkill does (step 2), and both")
 p("     need repeat runs. 'A hand-written 516-word recipe skill' is itself a strong baseline row.")
 
+
+# ---------------------------------------------------------------- embedding skills (alf_emb/)
+EMBSRC = {"4B": "SkillOpt", "9B": "WikiSkill", "27B": "SkillOpt"}
+TXT = {"4B": "SOoff-skill-4B", "9B": "WKx-skill-9B", "27B": "SOoff-skill-27B"}
+head("EMBEDDING SKILLS  (skill text -> steering vector; SkillOpt runner, thinking off, empty skill in prompt)")
+p("  Adil's pipeline: vector = mean last-token hidden state (with skill text) - (without), over 50 neutral")
+p("  prompts; injected as h += gamma*|h|*v at every token. Layer/gamma picked by fidelity on 16 TRAIN probes.")
+p("  placebo = skill - same-length placebo text   nothing = skill - no text   control = placebo - no text")
+p("  (control has NO skill content: a skill vector must beat it to show the skill, not just 'some text').")
+p("  Skill source: " + ", ".join(f"{s} {EMBSRC[s]}" for s in SIZES) + " final skill. Chosen layer (L) / gamma (g):")
+for s in SIZES:
+    p(f"    {s:>3}: {D['emb'][s]}")
+p("")
+p(f"  {'':<34}" + "".join(f"{MODEL[s]:>22}" for s in SIZES))
+for k, lab in [("EMB-eagernone-{s}", "accuracy  none (steering engine)"), ("SOoff-none-{s}", "          none (earlier run)"),
+               ("EMB-placebo-{s}", "          placebo vector"), ("EMB-nothing-{s}", "          nothing vector"),
+               ("EMB-control-{s}", "          control vector"), ("TXT", "          skill as TEXT")]:
+    p(f"  {lab:<34}" + "".join(f"{acc(TXT[s] if k == 'TXT' else k.format(s=s)):>22.1f}" for s in SIZES))
+p("")
+for a, b, lab in [("EMB-eagernone-{s}", "SOoff-none-{s}", "none rerun (pure noise)"),
+                  ("EMB-eagernone-{s}", "EMB-placebo-{s}", "placebo vector vs none"),
+                  ("EMB-eagernone-{s}", "EMB-nothing-{s}", "nothing vector vs none"),
+                  ("EMB-eagernone-{s}", "EMB-control-{s}", "control vector vs none"),
+                  ("EMB-control-{s}", "EMB-nothing-{s}", "nothing vs control  <- SKILL?"),
+                  ("EMB-nothing-{s}", "TXT", "text vs nothing vector")]:
+    row = f"  {lab:<34}"
+    for s in SIZES:
+        A, B = a.format(s=s), (TXT[s] if b == "TXT" else b.format(s=s))
+        g, l, pv = mcnemar(A, B)
+        row += f"{acc(B) - acc(A):>+7.1f} [{g:>2}/{l:>2}] ({pf12(pv)})"
+    p(row)
+p("")
+vs = [mcnemar(f"EMB-eagernone-{s}", f"EMB-{a}-{s}")[2] for a in ["placebo", "nothing"] for s in SIZES]
+p(f"  1. No skill vector beats no skill at any size (smallest p = {min(vs):.3f}); several are slightly below it.")
+p("  2. Skill vectors are indistinguishable from the content-free control vector, so whatever a vector")
+p("     does is not carried by the skill's content.")
+p("  3. The same skill as TEXT beats the nothing vector by " + "/".join(
+  f"{acc(TXT[s]) - acc(f'EMB-nothing-{s}'):+.1f}" for s in SIZES) + " (all p < .001).")
+p("  4. Why: the best usable settings reproduce only 3-9% of the text skill's effect on next-token")
+p("     predictions (fidelity); stronger steering degenerates generation before behaviour moves.")
+p("  5. Noise: two no-skill runs of one model differ by up to " + f"{max(abs(acc(f'EMB-eagernone-{s}') - acc(f'SOoff-none-{s}')) for s in SIZES):.0f}"
+  + " points (T = 1.0), so vector-vs-none gaps")
+p("     of this size are within noise; the text-skill gaps are far outside it.")
+p("  => On ALFWorld a skill works as TEXT; as a steering vector it does nothing measurable.")
+
 # ---------------------------------------------------------------- task types
 head("BY TASK TYPE   accuracy %, none -> skill")
 types = sorted({x["t"] for x in C["WK-none-4B"].values()})
@@ -265,6 +314,8 @@ for line in [
     "        none significant.",
     "NOT COMPARABLE to the WikiSkill paper's ALFWorld numbers: different harness, model versions,",
     "        and the paper reports 3 runs.",
+    "CANNOT: rule out a vector at a stronger/other setting helping; we tested the fidelity-best",
+    "        non-degenerate setting per vector (5 layer bands x 5 gammas swept), one test pass each.",
     "TO FIRM UP the method comparison: 2 more training runs per cell (several GPU-days), or at least",
     "        re-test each final skill 2 more times to separate test-sampling noise from training noise.",
 ]:

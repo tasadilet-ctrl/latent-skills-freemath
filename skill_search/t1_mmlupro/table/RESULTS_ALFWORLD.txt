@@ -15,6 +15,9 @@ THE HEADLINE
   wins at 9B, 27B ties. And SkillOpt starts from a hand-written skill that alone gives +17.2/+28.4/+14.9 points;
   WikiSkill starts from nothing. Even a fixed 516-word recipe skill beats no skill significantly.
 
+  The same skills as STEERING VECTORS (Adil's pipeline) do nothing measurable: +3.7/-9.0/+0.0 vs no skill,
+  equal to a content-free control vector (see EMBEDDING SKILLS). Skills work as text, not as vectors.
+
 ------------------------------------------------------------------------------------------------------------------
 ACCURACY %  (solved/134)
 ------------------------------------------------------------------------------------------------------------------
@@ -90,6 +93,43 @@ SAME RUNNER  (all in SkillOpt's runner, thinking off; B - A [B only / A only] (e
      need repeat runs. 'A hand-written 516-word recipe skill' is itself a strong baseline row.
 
 ------------------------------------------------------------------------------------------------------------------
+EMBEDDING SKILLS  (skill text -> steering vector; SkillOpt runner, thinking off, empty skill in prompt)
+------------------------------------------------------------------------------------------------------------------
+  Adil's pipeline: vector = mean last-token hidden state (with skill text) - (without), over 50 neutral
+  prompts; injected as h += gamma*|h|*v at every token. Layer/gamma picked by fidelity on 16 TRAIN probes.
+  placebo = skill - same-length placebo text   nothing = skill - no text   control = placebo - no text
+  (control has NO skill content: a skill vector must beat it to show the skill, not just 'some text').
+  Skill source: 4B SkillOpt, 9B WikiSkill, 27B SkillOpt final skill. Chosen layer (L) / gamma (g):
+     4B: placebo L16 g0.1 | nothing L24 g0.2
+     9B: placebo L12-20 g0.02 | nothing L24 g0.2
+    27B: placebo L40 g0.2 | nothing L40 g0.2
+
+                                                Qwen3.5-4B            Qwen3.5-9B           Qwen3.8-27B
+  accuracy  none (steering engine)                    41.0                  50.7                  66.4
+            none (earlier run)                        47.0                  41.8                  67.2
+            placebo vector                            39.6                  45.5                  60.4
+            nothing vector                            44.8                  41.8                  66.4
+            control vector                            44.8                  45.5                  67.2
+            skill as TEXT                             76.9                  85.8                  88.8
+
+  none rerun (pure noise)              +6.0 [18/10] (0.185 )   -9.0 [ 5/17] (0.017 )   +0.7 [17/16] (1.000 )
+  placebo vector vs none               -1.5 [15/17] (0.860 )   -5.2 [ 9/16] (0.230 )   -6.0 [16/24] (0.268 )
+  nothing vector vs none               +3.7 [18/13] (0.473 )   -9.0 [10/22] (0.050 )   +0.0 [18/18] (1.000 )
+  control vector vs none               +3.7 [18/13] (0.473 )   -5.2 [ 8/15] (0.210 )   +0.7 [15/14] (1.000 )
+  nothing vs control  <- SKILL?        +0.0 [15/15] (1.000 )   -3.7 [ 8/13] (0.383 )   -0.7 [19/20] (1.000 )
+  text vs nothing vector              +32.1 [50/ 7] (<.001*)  +44.0 [64/ 5] (<.001*)  +22.4 [35/ 5] (<.001*)
+
+  1. No skill vector beats no skill at any size (smallest p = 0.050); several are slightly below it.
+  2. Skill vectors are indistinguishable from the content-free control vector, so whatever a vector
+     does is not carried by the skill's content.
+  3. The same skill as TEXT beats the nothing vector by +32.1/+44.0/+22.4 (all p < .001).
+  4. Why: the best usable settings reproduce only 3-9% of the text skill's effect on next-token
+     predictions (fidelity); stronger steering degenerates generation before behaviour moves.
+  5. Noise: two no-skill runs of one model differ by up to 9 points (T = 1.0), so vector-vs-none gaps
+     of this size are within noise; the text-skill gaps are far outside it.
+  => On ALFWorld a skill works as TEXT; as a steering vector it does nothing measurable.
+
+------------------------------------------------------------------------------------------------------------------
 BY TASK TYPE   accuracy %, none -> skill
 ------------------------------------------------------------------------------------------------------------------
   Qwen3.5-4B        look (18)     pick (24)    clean (31)     cool (21)     heat (23)    pick2 (17)
@@ -160,6 +200,8 @@ WHAT THIS TABLE CAN AND CANNOT SAY
           none significant.
   NOT COMPARABLE to the WikiSkill paper's ALFWorld numbers: different harness, model versions,
           and the paper reports 3 runs.
+  CANNOT: rule out a vector at a stronger/other setting helping; we tested the fidelity-best
+          non-degenerate setting per vector (5 layer bands x 5 gammas swept), one test pass each.
   TO FIRM UP the method comparison: 2 more training runs per cell (several GPU-days), or at least
           re-test each final skill 2 more times to separate test-sampling noise from training noise.
 ==================================================================================================================

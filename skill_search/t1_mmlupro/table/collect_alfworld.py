@@ -82,6 +82,8 @@ for S, (w, q) in SIZES.items():
     out["cells"][f"SOon-skill-{S}"] = so_cell(f"alf_q35test_{q}_r1")
     out["cells"][f"WKx-skill-{S}"] = so_cell(f"alf_q35offtest_{q}_wk")      # WikiSkill skill, SkillOpt runner
     out["cells"][f"INIT-skill-{S}"] = so_cell(f"alf_q35offtest_{q}_init")   # SkillOpt's initial.md alone
+    for arm in ["eagernone", "placebo", "nothing", "control"]:                # embedding skills (alf_emb/)
+        out["cells"][f"EMB-{arm}-{S}"] = so_cell(f"alf_embtest_{q}_{arm}")
     out["train"][f"WK-{S}"] = wk_train(w)
     out["train"][f"SOoff-{S}"] = so_train(f"alf_q35off_{q}_r1")
     out["train"][f"SOon-{S}"] = so_train(f"alf_q35_{q}_r1")
@@ -90,4 +92,8 @@ for S, (w, q) in SIZES.items():
     out["skills"][f"WK-{S}"] = words(f"{WK}/{w}_r1/final_skills.md")
     out["skills"][f"SOoff-{S}"] = words(f"{MQ}/skills_alf_q35off/{q}_r1.md")
     out["skills"][f"SOon-{S}"] = words(f"{MQ}/skills_alf_q35/{q}_r1.md")
+out["emb"] = {}
+for S, (w, q) in SIZES.items():
+    ch = [l for l in open(f"{MQ}/jobs.txt") if f"alf_emb {q} chosen" in l][-1]
+    out["emb"][S] = ch.split("chosen ", 1)[1].split(" (")[0].strip()
 print(json.dumps(out))
