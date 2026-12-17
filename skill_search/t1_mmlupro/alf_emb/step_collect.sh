@@ -1,5 +1,5 @@
 #!/bin/bash
-# Step vectors, stage 1 (2026-12-17): play the TRAINING games (train 39 + valid_seen 140; never test) with the text
+# Step vectors, stage 1 (2026-12-17): play the TRAINING games (train 39 + valid_seen 18 in SkillOpt's split; never test) with the text
 # skill and with no skill, through record_proxy.py, so every step's prompt and reply is logged. Same runner and
 # settings as the test cells (SkillOpt eval_only, thinking off, T 1.0, normal vLLM).
 #   step_collect.sh <gpu> <size> <skill.md>   -> ~/alf_emb/step/<size>/rec_{skill,none}_{train,valid_seen}.jsonl

@@ -21,7 +21,7 @@ ALFWorld:
     m, layer chosen on HELD-OUT games by fidelity, as in the embedding pipeline: on no-skill replies,
              F = 1 - sum KL(text || steered) / sum KL(text || plain) over the action tokens (A) or all reply tokens
              (B), text = the same reply with the skill text in the prompt. Rakhat hand-picked m=1.5 at layer 32.
-All data are TRAINING games (train + valid_seen); 20% of games (by task description hash) are held out.
+All data are TRAINING games (SkillOpt's train 39 + valid_seen 18); 20% of games (by task description hash) are held out.
     MODEL=Qwen/Qwen3.5-4B python step_build.py <step dir with rec_*.jsonl, skill.md> <outputs dir>
 -> <step dir>/step.pt, build.json
 """
@@ -43,8 +43,6 @@ P, OUTS = sys.argv[1], sys.argv[2]
 S = os.path.basename(P.rstrip("/"))
 model_id = os.environ["MODEL"]
 MIN, CAP, NHELD = 30, 400, 48
-TYPES = ["look_at_obj_in_light", "pick_and_place_simple", "pick_clean_then_place_in_recep",
-         "pick_cool_then_place_in_recep", "pick_heat_then_place_in_recep", "pick_two_obj_and_place"]
 MS = [0.5, 1, 1.5, 2, 3, 4, 6, 8]
 rng = random.Random(0)
 torch.manual_seed(0)
@@ -80,6 +78,9 @@ for arm in ["skill", "none"]:
             recs.append({"arm": arm, "type": g[0]["task_type"], "solved": hs.pop() if len(hs) == 1 else None,
                          "held": int(hashlib.md5(key.encode()).hexdigest(), 16) % 5 == 0,
                          "body": body, "resp": r["response"]})
+TYPES = sorted({r["type"] for r in recs})       # the runner's own labels (e.g. 'pick_and_place', not '..._simple')
+assert len(TYPES) == 6, TYPES
+log(f"types {TYPES}")
 log(f"{len(recs)} step records; " + ", ".join(f"{a} {sum(r['arm'] == a for r in recs)}" for a in ["skill", "none"]))
 
 tok, model, layers = AC.load_model(model_id)
