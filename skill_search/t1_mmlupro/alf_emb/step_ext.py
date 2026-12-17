@@ -5,7 +5,7 @@
 
 Per forward pass (vLLM flattens all requests' tokens into one batch):
   * generated tokens = tokens of requests scheduled with exactly ONE token this step (decode); prompt tokens are never
-    steered (prefill requests have many). From model_runner.query_start_loc, set by _prepare_inputs for this step.
+    steered (prefill requests have many). Per-request counts from the attention metadata's query_start_loc.
   * trigger = a generated token whose id is '>' (in these replies '>' only appears in '<action>' and '</action>';
     firing after '</action>' only touches the end-of-reply token).
   * gate = argmax of the softmax regression on the layer-G stream of that same token -> task type; shift k uses the
@@ -13,8 +13,8 @@ Per forward pass (vLLM flattens all requests' tokens into one batch):
   * A: at triggers, layer LA: h += mA * A[type];  B: at every generated token, layer LB: h += mB * B[type].
 vLLM layers return (hidden, residual) and the stream is their sum; the delta is added to hidden (as steer_ext.py).
 """
-import numpy as np
 import torch
+from vllm.forward_context import get_forward_context
 
 from steer_ext import _decoder_layers
 
@@ -22,8 +22,7 @@ from steer_ext import _decoder_layers
 class StepExt:
     def step_set(self, path, mode, shift, gt_ids):
         self.step_clear()
-        mr = self.model_runner
-        model = mr.model
+        model = self.model_runner.model
         dl = _decoder_layers(model)
         blob = torch.load(path, map_location="cpu")
         assert blob["n_layers"] == len(dl)
@@ -32,23 +31,31 @@ class StepExt:
         emb = [m for name, m in model.named_modules() if name.endswith("embed_tokens")]
         assert emb, "no embed_tokens module"
         tok_gt = torch.tensor(gt_ids, dtype=torch.long)
-        st = {"mask_dec": None, "mask_trig": None, "cls": None}
+        st = {"mask_dec": None, "mask_trig": None, "cls": None, "ids": None}
         self._step_stats = {"forwards": 0, "dec_tokens": 0, "triggers": 0, "skipped": 0,
                             "cls_hist": [0] * 6, "mode": mode, "shift": int(shift)}
         S = self._step_stats
         H = []
 
-        def pre_emb(module, args):
-            ids = args[0]
-            T = ids.shape[0]
-            nr = mr.input_batch.num_reqs
-            qsl = mr.query_start_loc.np[: nr + 1].astype(np.int64)
+        def pre_emb(module, args):          # remember this step's token ids (flattened over requests)
+            st["ids"] = args[0]
+
+        def pre_l0(module, args, kwargs):   # inside the forward context: per-request token counts from attention metadata
             st["mask_dec"] = st["mask_trig"] = st["cls"] = None
-            if ids.dim() != 1 or nr == 0 or qsl[-1] != T:
+            ids = st.get("ids")
+            md = get_forward_context().attn_metadata
+            md = md[0] if isinstance(md, list) else md
+            qsl = next((m.query_start_loc for m in (md or {}).values() if getattr(m, "query_start_loc", None) is not None), None)
+            if ids is None or ids.dim() != 1 or qsl is None:
                 S["skipped"] += 1
                 return
-            lens = np.diff(qsl)
-            dec = torch.from_numpy(np.repeat(lens == 1, lens)).to(ids.device)
+            T = ids.shape[0]
+            lens = torch.diff(qsl.to(ids.device).long())
+            lens = lens[lens > 0]
+            if int(lens.sum()) != T:
+                S["skipped"] += 1
+                return
+            dec = torch.repeat_interleave(lens == 1, lens)
             trig = dec & torch.isin(ids, tok_gt.to(ids.device))
             st["mask_dec"], st["mask_trig"] = dec, trig
             S["forwards"] += 1
@@ -56,6 +63,7 @@ class StepExt:
             S["triggers"] += int(trig.sum())
 
         H.append(emb[0].register_forward_pre_hook(pre_emb))
+        H.append(dl[0].register_forward_pre_hook(pre_l0, with_kwargs=True))
         gmu, gsd, gW, gb = (g[k].to(dev).float() for k in ["mu", "sd", "W", "b"])
 
         def gate_fn(module, args, out):
