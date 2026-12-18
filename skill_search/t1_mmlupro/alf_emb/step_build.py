@@ -218,7 +218,7 @@ for hd in hooks:
 hooks = [layers[G].register_forward_hook(cap_hook(G))]
 sel_recs = []
 for t in TYPES:
-    sel_recs += [r for r in held_none if r["type"] == t][:NHELD // 6]
+    sel_recs += [r for r in held_none if r["type"] == t and len(r["resp"]) < 6000][:NHELD // 6]
 steer = {}
 
 
@@ -253,7 +253,7 @@ base = {"A": 0.0, "B": 0.0}
 used = 0
 for i, r in enumerate(sel_recs):
     e, et = encode(r, False), encode(r, True)
-    if e is None or et is None:
+    if e is None or et is None or e["L"] > 1500:     # very long replies (4B rambles) would not fit full-vocab KL in memory
         continue
     used += 1
     d = et["P"] - e["P"]
