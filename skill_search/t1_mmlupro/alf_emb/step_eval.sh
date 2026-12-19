@@ -2,6 +2,7 @@
 # Step vectors, stage 3 (2026-12-17): test on ALFWorld's 134 test games exactly as alf_eval_steer.sh (SkillOpt runner,
 # thinking off, T 1.0, empty skill, eager vLLM) but with step_ext.py: gate + trigger + per-task-type step vectors.
 #   step_eval.sh <size> <gpu> <step.pt> <A|B|AB> <shift> <out name> [split]   (shift 0 = right type; 3 = wrong type)
+#   STEP_GATE=text: task type read from each prompt's task line instead of the learned gate (default learned)
 set -uo pipefail
 S=$1; G=$2; SP=$3; MODE=$4; SH=$5; NAME=$6; SPLIT=${7:-valid_unseen}
 D=$(cd "$(dirname "$0")" && pwd)
@@ -24,7 +25,7 @@ trap 'kill $ST 2>/dev/null; wait $ST 2>/dev/null' EXIT
 for i in $(seq 1 120); do curl -sf localhost:$PT/health >/dev/null && break; sleep 10; done
 curl -sf localhost:$PT/health >/dev/null || { echo "[step eval] server failed"; exit 1; }
 R=$(curl -sf -X POST localhost:$PT/collective_rpc -H 'Content-Type: application/json' \
-    -d "{\"method\":\"step_set\",\"args\":[\"$SP\",\"$MODE\",$SH,$GT]}") || { echo "[step eval] step_set failed"; exit 1; }
+    -d "{\"method\":\"step_set\",\"args\":[\"$SP\",\"$MODE\",$SH,$GT,\"${STEP_GATE:-learned}\"]}") || { echo "[step eval] step_set failed"; exit 1; }
 echo "[step eval] $NAME set $R"
 mkdir -p $OUT; : > $OUT.empty_skill.md
 export TARGET_QWEN_CHAT_BASE_URL=http://localhost:$PT/v1 TARGET_QWEN_CHAT_MODEL=$TARGET
