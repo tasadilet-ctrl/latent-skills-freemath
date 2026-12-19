@@ -84,6 +84,9 @@ for S, (w, q) in SIZES.items():
     out["cells"][f"INIT-skill-{S}"] = so_cell(f"alf_q35offtest_{q}_init")   # SkillOpt's initial.md alone
     for arm in ["eagernone", "placebo", "nothing", "control"]:                # embedding skills (alf_emb/)
         out["cells"][f"EMB-{arm}-{S}"] = so_cell(f"alf_embtest_{q}_{arm}")
+    for arm in ["A", "AB", "ABwrong"]:                                         # Rakhat's step vectors (alf_emb/step_*)
+        if os.path.exists(f"{SO}/alf_steptest_{q}_{arm}/results.jsonl"):
+            out["cells"][f"STEP-{arm}-{S}"] = so_cell(f"alf_steptest_{q}_{arm}")
     out["train"][f"WK-{S}"] = wk_train(w)
     out["train"][f"SOoff-{S}"] = so_train(f"alf_q35off_{q}_r1")
     out["train"][f"SOon-{S}"] = so_train(f"alf_q35_{q}_r1")
@@ -96,4 +99,9 @@ out["emb"] = {}
 for S, (w, q) in SIZES.items():
     ch = [l for l in open(f"{MQ}/jobs.txt") if f"alf_emb {q} chosen" in l][-1]
     out["emb"][S] = ch.split("chosen ", 1)[1].split(" (")[0].strip()
+out["step"] = {}
+for S, (w, q) in SIZES.items():
+    b = json.load(open(f"{H}/alf_emb/step/{q}/build.json"))
+    out["step"][S] = {"gate_acc": b["gate_acc"], "gate_layer": b["gate_layer"], "chosen": b["chosen"],
+                      "n_selection_replies": b["n_selection_replies"]}
 print(json.dumps(out))

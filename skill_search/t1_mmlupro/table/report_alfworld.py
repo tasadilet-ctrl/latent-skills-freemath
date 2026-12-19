@@ -71,7 +71,8 @@ p("  WikiSkill starts from nothing. Even a fixed 516-word recipe skill beats no 
 p("")
 p("  The same skills as STEERING VECTORS (Adil's pipeline) do nothing measurable: " +
   "/".join(f"{acc(f'EMB-nothing-{s}') - acc(f'EMB-eagernone-{s}'):+.1f}" for s in SIZES) + " vs no skill,")
-p("  equal to a content-free control vector (see EMBEDDING SKILLS). Skills work as text, not as vectors.")
+p("  equal to a content-free control vector (see EMBEDDING SKILLS). Rakhat's STEP VECTORS (per-task-type vectors")
+p("  at the action token / on the reasoning) also match no skill. Skills work as text, not as vectors.")
 
 # ---------------------------------------------------------------- accuracy matrix
 head("ACCURACY %  (solved/134)")
@@ -217,6 +218,63 @@ p("  5. Noise: two no-skill runs of one model differ by up to " + f"{max(abs(acc
 p("     of this size are within noise; the text-skill gaps are far outside it.")
 p("  => On ALFWorld a skill works as TEXT; as a steering vector it does nothing measurable.")
 
+
+# ---------------------------------------------------------------- step vectors (Rakhat's recipe, alf_emb/step_*)
+head("STEP VECTORS  (Rakhat's step-vector recipe adapted; same runner/engine as EMBEDDING SKILLS, empty skill)")
+p("  Rakhat (HotpotQA): a skill = steps; each step = vector + gate + trigger. Vector = mean state with [skill text +")
+p("  the model's OWN reply with the skill] minus [no skill + its own reply without], added once at a trigger token.")
+p("  ALFWorld: one vector per task type (6 = the skill's per-type recipes), picked by a learned gate (6-way softmax")
+p("  regression on the 50%-depth state of the steered token).  A = added at the '>' of '<action>' (the action")
+p("  choice; = Rakhat's yes/no step).  B = added on every generated token (the reasoning; his missing 'working")
+p("  first' step).  Built from games SOLVED with the skill minus games FAILED without it, on 57 TRAINING games per")
+p("  arm (train 39 + valid_seen 18); layer and strength m by fidelity on held-out training games (Rakhat: m 1.5).")
+p("  wrong = AB with each step given another task type's vector (control: does the CONTENT matter?).")
+p("")
+SP = D["step"]
+p(f"  {'':<34}" + "".join(f"{MODEL[s]:>22}" for s in SIZES))
+def cellacc(k):
+    return f"{acc(k):>22.1f}" if k in C else f"{'not run':>22}"
+for k, lab in [("EMB-eagernone-{s}", "accuracy  none (steering engine)"), ("SOoff-none-{s}", "          none (earlier run)"),
+               ("EMB-nothing-{s}", "          Adil vector (nothing)"), ("STEP-A-{s}", "          step A (action)"),
+               ("STEP-AB-{s}", "          step A+B (+ reasoning)"), ("STEP-ABwrong-{s}", "          step A+B, WRONG type"),
+               ("TXT", "          skill as TEXT")]:
+    p(f"  {lab:<34}" + "".join(cellacc(TXT[s]) if k == "TXT" else cellacc(k.format(s=s)) for s in SIZES))
+p(f"  {'gate accuracy, held-out games':<34}" + "".join(f"{100 * SP[s]['gate_acc']['held_trig']:>21.0f}%" for s in SIZES))
+p(f"  {'   (on its own training games)':<34}" + "".join(f"{100 * SP[s]['gate_acc']['build']:>21.0f}%" for s in SIZES))
+for k in "AB":
+    p(f"  {'fidelity ' + k + ' (layer, m)':<34}" + "".join(
+        f"{('%.2f (L%d, m%g)' % (SP[s]['chosen'][k]['fidelity'], SP[s]['chosen'][k]['layer'], SP[s]['chosen'][k]['m'])) if SP[s]['chosen'][k] else 'none > 0':>22}"
+        for s in SIZES))
+p("")
+for a, b, lab in [("EMB-eagernone-{s}", "STEP-A-{s}", "step A vs none"),
+                  ("EMB-eagernone-{s}", "STEP-AB-{s}", "step A+B vs none"),
+                  ("STEP-ABwrong-{s}", "STEP-AB-{s}", "right vs WRONG type  <- SKILL?"),
+                  ("STEP-A-{s}", "TXT", "text vs step A")]:
+    row = f"  {lab:<34}"
+    for s in SIZES:
+        A_, B_ = a.format(s=s), (TXT[s] if b == "TXT" else b.format(s=s))
+        if A_ in C and B_ in C:
+            g, l, pv = mcnemar(A_, B_)
+            row += f"{acc(B_) - acc(A_):>+7.1f} [{g:>2}/{l:>2}] ({pf12(pv)})"
+        else:
+            row += f"{'-':>22}"
+    p(row)
+p("")
+st = [s for s in SIZES if f"STEP-A-{s}" in C]
+p("  1. No step version beats no skill: " + "; ".join(
+  f"{s} A {acc(f'STEP-A-{s}') - acc(f'EMB-eagernone-{s}'):+.1f}" for s in st) + " vs the same-engine none run")
+p("     (9B's none run is a high draw: the earlier 9B none run is 41.8, and vs that the step runs are -2..+3).")
+p("  2. Right-type vectors = wrong-type vectors (4B and 9B, n.s.): nothing measurable comes from the skill content.")
+p("  3. The text skill beats step A by " + "/".join(f"{acc(TXT[s]) - acc(f'STEP-A-{s}'):+.1f}" for s in st) + " (all p < .001).")
+p("  4. Caveat: the gate is weak. It picks the right task type on " + "/".join(
+  f"{100 * SP[s]['gate_acc']['held_trig']:.0f}%" for s in SIZES) + " of held-out training steps (Rakhat's")
+p("     yes/no gate: 99.6%), while scoring ~100% on its own 45 training games: it memorised games, not types. So a")
+p("     third to a half of steps get another type's vector, which also blurs the right-vs-wrong control.")
+p("  5. 4B's action-vector fidelity is 0.96 (9B/27B 0.08-0.12) yet its score does not move. Likely (not checked):")
+p("     the reasoning before '<action>' already fixes the action, so matching the text skill on those few tokens")
+p("     changes little. 27B A+B was not run: no reasoning-vector setting had fidelity > 0.")
+p("  => Neither Adil's whole-skill vectors nor Rakhat's step vectors carry an ALFWorld skill; only the text does.")
+
 # ---------------------------------------------------------------- task types
 head("BY TASK TYPE   accuracy %, none -> skill")
 types = sorted({x["t"] for x in C["WK-none-4B"].values()})
@@ -316,6 +374,8 @@ for line in [
     "        and the paper reports 3 runs.",
     "CANNOT: rule out a vector at a stronger/other setting helping; we tested the fidelity-best",
     "        non-degenerate setting per vector (5 layer bands x 5 gammas swept), one test pass each.",
+    "CANNOT: rule out step vectors with a CORRECT task type helping: the learned gate is right on only",
+    "        52-66% of held-out steps. Next test: take the type from the task text instead of the gate.",
     "TO FIRM UP the method comparison: 2 more training runs per cell (several GPU-days), or at least",
     "        re-test each final skill 2 more times to separate test-sampling noise from training noise.",
 ]:

@@ -16,7 +16,8 @@ THE HEADLINE
   WikiSkill starts from nothing. Even a fixed 516-word recipe skill beats no skill significantly.
 
   The same skills as STEERING VECTORS (Adil's pipeline) do nothing measurable: +3.7/-9.0/+0.0 vs no skill,
-  equal to a content-free control vector (see EMBEDDING SKILLS). Skills work as text, not as vectors.
+  equal to a content-free control vector (see EMBEDDING SKILLS). Rakhat's STEP VECTORS (per-task-type vectors
+  at the action token / on the reasoning) also match no skill. Skills work as text, not as vectors.
 
 ------------------------------------------------------------------------------------------------------------------
 ACCURACY %  (solved/134)
@@ -130,6 +131,48 @@ EMBEDDING SKILLS  (skill text -> steering vector; SkillOpt runner, thinking off,
   => On ALFWorld a skill works as TEXT; as a steering vector it does nothing measurable.
 
 ------------------------------------------------------------------------------------------------------------------
+STEP VECTORS  (Rakhat's step-vector recipe adapted; same runner/engine as EMBEDDING SKILLS, empty skill)
+------------------------------------------------------------------------------------------------------------------
+  Rakhat (HotpotQA): a skill = steps; each step = vector + gate + trigger. Vector = mean state with [skill text +
+  the model's OWN reply with the skill] minus [no skill + its own reply without], added once at a trigger token.
+  ALFWorld: one vector per task type (6 = the skill's per-type recipes), picked by a learned gate (6-way softmax
+  regression on the 50%-depth state of the steered token).  A = added at the '>' of '<action>' (the action
+  choice; = Rakhat's yes/no step).  B = added on every generated token (the reasoning; his missing 'working
+  first' step).  Built from games SOLVED with the skill minus games FAILED without it, on 57 TRAINING games per
+  arm (train 39 + valid_seen 18); layer and strength m by fidelity on held-out training games (Rakhat: m 1.5).
+  wrong = AB with each step given another task type's vector (control: does the CONTENT matter?).
+
+                                                Qwen3.5-4B            Qwen3.5-9B           Qwen3.8-27B
+  accuracy  none (steering engine)                    41.0                  50.7                  66.4
+            none (earlier run)                        47.0                  41.8                  67.2
+            Adil vector (nothing)                     44.8                  41.8                  66.4
+            step A (action)                           41.8                  39.6                  66.4
+            step A+B (+ reasoning)                    41.8                  42.5               not run
+            step A+B, WRONG type                      40.3                  44.8               not run
+            skill as TEXT                             76.9                  85.8                  88.8
+  gate accuracy, held-out games                        52%                   60%                   66%
+     (on its own training games)                      100%                  100%                  100%
+  fidelity A (layer, m)                     0.96 (L24, m3)        0.12 (L16, m4)        0.08 (L32, m4)
+  fidelity B (layer, m)                     0.07 (L24, m1)      0.01 (L24, m0.5)              none > 0
+
+  step A vs none                       +0.7 [12/11] (1.000 )  -11.2 [ 9/24] (0.014 )   +0.0 [15/15] (1.000 )
+  step A+B vs none                     +0.7 [15/14] (1.000 )   -8.2 [ 8/19] (0.052 )                     -
+  right vs WRONG type  <- SKILL?       +1.5 [17/15] (0.860 )   -2.2 [11/14] (0.690 )                     -
+  text vs step A                      +35.1 [51/ 4] (<.001*)  +46.3 [64/ 2] (<.001*)  +22.4 [32/ 2] (<.001*)
+
+  1. No step version beats no skill: 4B A +0.7; 9B A -11.2; 27B A +0.0 vs the same-engine none run
+     (9B's none run is a high draw: the earlier 9B none run is 41.8, and vs that the step runs are -2..+3).
+  2. Right-type vectors = wrong-type vectors (4B and 9B, n.s.): nothing measurable comes from the skill content.
+  3. The text skill beats step A by +35.1/+46.3/+22.4 (all p < .001).
+  4. Caveat: the gate is weak. It picks the right task type on 52%/60%/66% of held-out training steps (Rakhat's
+     yes/no gate: 99.6%), while scoring ~100% on its own 45 training games: it memorised games, not types. So a
+     third to a half of steps get another type's vector, which also blurs the right-vs-wrong control.
+  5. 4B's action-vector fidelity is 0.96 (9B/27B 0.08-0.12) yet its score does not move. Likely (not checked):
+     the reasoning before '<action>' already fixes the action, so matching the text skill on those few tokens
+     changes little. 27B A+B was not run: no reasoning-vector setting had fidelity > 0.
+  => Neither Adil's whole-skill vectors nor Rakhat's step vectors carry an ALFWorld skill; only the text does.
+
+------------------------------------------------------------------------------------------------------------------
 BY TASK TYPE   accuracy %, none -> skill
 ------------------------------------------------------------------------------------------------------------------
   Qwen3.5-4B        look (18)     pick (24)    clean (31)     cool (21)     heat (23)    pick2 (17)
@@ -202,6 +245,8 @@ WHAT THIS TABLE CAN AND CANNOT SAY
           and the paper reports 3 runs.
   CANNOT: rule out a vector at a stronger/other setting helping; we tested the fidelity-best
           non-degenerate setting per vector (5 layer bands x 5 gammas swept), one test pass each.
+  CANNOT: rule out step vectors with a CORRECT task type helping: the learned gate is right on only
+          52-66% of held-out steps. Next test: take the type from the task text instead of the gate.
   TO FIRM UP the method comparison: 2 more training runs per cell (several GPU-days), or at least
           re-test each final skill 2 more times to separate test-sampling noise from training noise.
 ==================================================================================================================
