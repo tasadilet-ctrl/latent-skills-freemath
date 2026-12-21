@@ -72,7 +72,7 @@ p("")
 p("  The same skills as STEERING VECTORS (Adil's pipeline) do nothing measurable: " +
   "/".join(f"{acc(f'EMB-nothing-{s}') - acc(f'EMB-eagernone-{s}'):+.1f}" for s in SIZES) + " vs no skill,")
 p("  equal to a content-free control vector (see EMBEDDING SKILLS). Rakhat's STEP VECTORS (per-task-type vectors")
-p("  at the action token / on the reasoning) also match no skill. Skills work as text, not as vectors.")
+p("  at the action token / on the reasoning) also match no skill, even with the true task type. Skills work as text, not as vectors.")
 
 # ---------------------------------------------------------------- accuracy matrix
 head("ACCURACY %  (solved/134)")
@@ -273,6 +273,46 @@ p("     third to a half of steps get another type's vector, which also blurs the
 p("  5. 4B's action-vector fidelity is 0.96 (9B/27B 0.08-0.12) yet its score does not move. Likely (not checked):")
 p("     the reasoning before '<action>' already fixes the action, so matching the text skill on those few tokens")
 p("     changes little. 27B A+B was not run: no reasoning-vector setting had fidelity > 0.")
+p("")
+p("  STEP VECTORS, TASK TYPE FROM THE TEXT (answers caveat 4).  Same vectors, but the learned gate is replaced by")
+p("  the true task type, read with a keyword rule from the prompt's 'Your task is to: ...' line (0 errors on 191")
+p("  games; every steered token typed).  wrong = each type shifted to another type's vector (AB; 27B: A only).")
+p("")
+p(f"  {'':<34}" + "".join(f"{MODEL[s]:>22}" for s in SIZES))
+for k, lab in [("EMB-eagernone-{s}", "accuracy  none (steering engine)"), ("SOoff-none-{s}", "          none (earlier run)"),
+               ("STEPT-A-{s}", "          step A, true type"), ("STEPT-AB-{s}", "          step A+B, true type"),
+               ("STEPT-W-{s}", "          WRONG type (control)"), ("TXT", "          skill as TEXT")]:
+    def ck(s, k=k):
+        if k == "TXT":
+            return TXT[s]
+        if k == "STEPT-W-{s}":
+            return f"STEPT-ABwrong-{s}" if f"STEPT-ABwrong-{s}" in C else f"STEPT-Awrong-{s}"
+        return k.format(s=s)
+    p(f"  {lab:<34}" + "".join(cellacc(ck(s)) for s in SIZES))
+p("")
+def right_wrong(s):
+    return ("STEPT-ABwrong-" + s, "STEPT-AB-" + s) if f"STEPT-ABwrong-{s}" in C else ("STEPT-Awrong-" + s, "STEPT-A-" + s)
+for pairs, lab in [(lambda s: ("EMB-eagernone-" + s, "STEPT-A-" + s), "step A vs none (same engine)"),
+                   (lambda s: ("SOoff-none-" + s, "STEPT-A-" + s), "step A vs none (earlier run)"),
+                   (lambda s: ("EMB-eagernone-" + s, "STEPT-AB-" + s), "step A+B vs none (same engine)"),
+                   (right_wrong, "right vs WRONG type  <- SKILL?"),
+                   (lambda s: ("STEPT-A-" + s, TXT[s]), "text vs step A")]:
+    row = f"  {lab:<34}"
+    for s in SIZES:
+        A_, B_ = pairs(s)
+        if A_ in C and B_ in C:
+            g, l, pv = mcnemar(A_, B_)
+            row += f"{acc(B_) - acc(A_):>+7.1f} [{g:>2}/{l:>2}] ({pf12(pv)})"
+        else:
+            row += f"{'-':>22}"
+    p(row)
+p("")
+p("  6. With the correct type on every step, still no gain: step A is " + "/".join(
+  f"{acc(f'STEPT-A-{s}') - acc(f'SOoff-none-{s}'):+.1f}" for s in SIZES if f"STEPT-A-{s}" in C)
+  + " vs the earlier none run; the same-engine")
+p("     none gaps (4B +6, 9B -8..-12) are the size of the gap between the two none runs themselves (6-9 points).")
+p("  7. Right type = wrong type at every size (n.s.; 9B's wrong type even scores higher). The weak gate was not")
+p("     the reason: the vectors carry no usable skill content.")
 p("  => Neither Adil's whole-skill vectors nor Rakhat's step vectors carry an ALFWorld skill; only the text does.")
 
 # ---------------------------------------------------------------- task types
@@ -374,8 +414,8 @@ for line in [
     "        and the paper reports 3 runs.",
     "CANNOT: rule out a vector at a stronger/other setting helping; we tested the fidelity-best",
     "        non-degenerate setting per vector (5 layer bands x 5 gammas swept), one test pass each.",
-    "CANNOT: rule out step vectors with a CORRECT task type helping: the learned gate is right on only",
-    "        52-66% of held-out steps. Next test: take the type from the task text instead of the gate.",
+    "CANNOT: rule out step vectors helping at other layers/strengths or with other triggers; with the TRUE",
+    "        task type (read from the task text) they still match no skill and right type = wrong type.",
     "TO FIRM UP the method comparison: 2 more training runs per cell (several GPU-days), or at least",
     "        re-test each final skill 2 more times to separate test-sampling noise from training noise.",
 ]:

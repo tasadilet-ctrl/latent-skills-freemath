@@ -87,6 +87,9 @@ for S, (w, q) in SIZES.items():
     for arm in ["A", "AB", "ABwrong"]:                                         # Rakhat's step vectors (alf_emb/step_*)
         if os.path.exists(f"{SO}/alf_steptest_{q}_{arm}/results.jsonl"):
             out["cells"][f"STEP-{arm}-{S}"] = so_cell(f"alf_steptest_{q}_{arm}")
+    for arm in ["A", "AB", "ABwrong", "Awrong"]:                               # same, task type read from the task text
+        if os.path.exists(f"{SO}/alf_steptest_{q}_{arm}_text/eval_summary.json"):
+            out["cells"][f"STEPT-{arm}-{S}"] = so_cell(f"alf_steptest_{q}_{arm}_text")
     out["train"][f"WK-{S}"] = wk_train(w)
     out["train"][f"SOoff-{S}"] = so_train(f"alf_q35off_{q}_r1")
     out["train"][f"SOon-{S}"] = so_train(f"alf_q35_{q}_r1")

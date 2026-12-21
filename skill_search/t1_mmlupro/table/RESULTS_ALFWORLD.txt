@@ -17,7 +17,7 @@ THE HEADLINE
 
   The same skills as STEERING VECTORS (Adil's pipeline) do nothing measurable: +3.7/-9.0/+0.0 vs no skill,
   equal to a content-free control vector (see EMBEDDING SKILLS). Rakhat's STEP VECTORS (per-task-type vectors
-  at the action token / on the reasoning) also match no skill. Skills work as text, not as vectors.
+  at the action token / on the reasoning) also match no skill, even with the true task type. Skills work as text, not as vectors.
 
 ------------------------------------------------------------------------------------------------------------------
 ACCURACY %  (solved/134)
@@ -170,6 +170,29 @@ STEP VECTORS  (Rakhat's step-vector recipe adapted; same runner/engine as EMBEDD
   5. 4B's action-vector fidelity is 0.96 (9B/27B 0.08-0.12) yet its score does not move. Likely (not checked):
      the reasoning before '<action>' already fixes the action, so matching the text skill on those few tokens
      changes little. 27B A+B was not run: no reasoning-vector setting had fidelity > 0.
+
+  STEP VECTORS, TASK TYPE FROM THE TEXT (answers caveat 4).  Same vectors, but the learned gate is replaced by
+  the true task type, read with a keyword rule from the prompt's 'Your task is to: ...' line (0 errors on 191
+  games; every steered token typed).  wrong = each type shifted to another type's vector (AB; 27B: A only).
+
+                                                Qwen3.5-4B            Qwen3.5-9B           Qwen3.8-27B
+  accuracy  none (steering engine)                    41.0                  50.7                  66.4
+            none (earlier run)                        47.0                  41.8                  67.2
+            step A, true type                         47.0                  42.5                  66.4
+            step A+B, true type                       47.8                  38.8               not run
+            WRONG type (control)                      41.0                  44.0                  64.9
+            skill as TEXT                             76.9                  85.8                  88.8
+
+  step A vs none (same engine)         +6.0 [21/13] (0.229 )   -8.2 [11/22] (0.080 )   +0.0 [14/14] (1.000 )
+  step A vs none (earlier run)         +0.0 [18/18] (1.000 )   +0.7 [15/14] (1.000 )   -0.7 [13/14] (1.000 )
+  step A+B vs none (same engine)       +6.7 [23/14] (0.188 )  -11.9 [10/26] (0.011 )                     -
+  right vs WRONG type  <- SKILL?       +6.7 [23/14] (0.188 )   -5.2 [10/17] (0.248 )   +1.5 [17/15] (0.860 )
+  text vs step A                      +29.9 [47/ 7] (<.001*)  +43.3 [61/ 3] (<.001*)  +22.4 [33/ 3] (<.001*)
+
+  6. With the correct type on every step, still no gain: step A is +0.0/+0.7/-0.7 vs the earlier none run; the same-engine
+     none gaps (4B +6, 9B -8..-12) are the size of the gap between the two none runs themselves (6-9 points).
+  7. Right type = wrong type at every size (n.s.; 9B's wrong type even scores higher). The weak gate was not
+     the reason: the vectors carry no usable skill content.
   => Neither Adil's whole-skill vectors nor Rakhat's step vectors carry an ALFWorld skill; only the text does.
 
 ------------------------------------------------------------------------------------------------------------------
@@ -245,8 +268,8 @@ WHAT THIS TABLE CAN AND CANNOT SAY
           and the paper reports 3 runs.
   CANNOT: rule out a vector at a stronger/other setting helping; we tested the fidelity-best
           non-degenerate setting per vector (5 layer bands x 5 gammas swept), one test pass each.
-  CANNOT: rule out step vectors with a CORRECT task type helping: the learned gate is right on only
-          52-66% of held-out steps. Next test: take the type from the task text instead of the gate.
+  CANNOT: rule out step vectors helping at other layers/strengths or with other triggers; with the TRUE
+          task type (read from the task text) they still match no skill and right type = wrong type.
   TO FIRM UP the method comparison: 2 more training runs per cell (several GPU-days), or at least
           re-test each final skill 2 more times to separate test-sampling noise from training noise.
 ==================================================================================================================
