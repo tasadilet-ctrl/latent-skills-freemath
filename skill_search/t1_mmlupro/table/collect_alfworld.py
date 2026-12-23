@@ -109,34 +109,38 @@ for S, (w, q) in SIZES.items():
                       "n_selection_replies": b["n_selection_replies"]}
 
 
-def heat_outcome(d, r):
-    """how a heating game ended, from its accepted actions (counts only)"""
+def outcome(d, r, verb, appliance):
+    """how a heating / cooling game ended, from its accepted actions (counts only)"""
     if int(r["hard"]):
         return "won"
     cv = json.load(open(f"{d}/predictions/{r['id']}/conversation.json"))
     acts = [x["action"] for x in cv if "Nothing happens" not in x["env_feedback"]]
-    if any(x.startswith("heat ") for x in acts):
-        return "heated, still lost"
-    if any(re.match(r"(put|move) .*microwave", x) for x in acts):
-        return "put in microwave, never heated"
-    return "took something, never heated" if any(x.startswith("take ") for x in acts) else "took nothing"
+    if any(x.startswith(verb + " ") for x in acts):
+        return "processed, still lost"
+    if any(re.match(r"(put|move) .*" + appliance, x) for x in acts):
+        return "put in appliance, never processed"
+    return "took something, never processed" if any(x.startswith("take ") for x in acts) else "took nothing"
 
 
 # Qwen3 set (2026-12-22): one skill per method, trained with Qwen3-4B playing + Qwen3.6-27B editing, tested on all three
-out["q3"] = {"cells": {}, "heat": {}, "words": {}}
+out["q3"] = {"cells": {}, "heat": {}, "cool": {}, "words": {}}
 for m in ["4b", "8b", "27b"]:
     for arm in ["none", "init", "so", "wk"]:
         d = f"{SO}/alf_q3test_{m}_{arm}"
         if os.path.exists(f"{d}/eval_summary.json"):
             out["q3"]["cells"][f"{arm}-{m}"] = so_cell(f"alf_q3test_{m}_{arm}")
-            c = {}
-            for r in jl(f"{d}/results.jsonl"):
-                if r["task_type"] == "pick_heat_then_place_in_recep":
-                    k = heat_outcome(d, r)
-                    c[k] = c.get(k, 0) + 1
-            out["q3"]["heat"][f"{arm}-{m}"] = c
+            for verb, appliance in [("heat", "microwave"), ("cool", "fridge")]:
+                c = {}
+                for r in jl(f"{d}/results.jsonl"):
+                    if r["task_type"] == f"pick_{verb}_then_place_in_recep":
+                        k = outcome(d, r, verb, appliance)
+                        c[k] = c.get(k, 0) + 1
+                out["q3"][verb][f"{arm}-{m}"] = c
 for arm in ["init", "so", "wk"]:
     if os.path.exists(f"{MQ}/skills_alf_q3/{arm}.md"):
         out["q3"]["words"][arm] = words(f"{MQ}/skills_alf_q3/{arm}.md")["words"]
 out["q3"]["train_so"] = so_train("alf_fix_4b_r1")
+st = json.load(open(f"{H}/wk_alf_q3/4b_r1/runs/state.json"))
+out["q3"]["train_wk"] = {"val_n": 140, "val_baseline": st["baseline"], "best": st["r_best"],
+                         "steps": [{"step": h["iter"], "val": h["r_val"], "accepted": bool(h["accepted"])} for h in st["history"]]}
 print(json.dumps(out))

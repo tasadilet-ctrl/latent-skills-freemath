@@ -1,20 +1,21 @@
 ==================================================================================================================
  ALFWORLD: DO TEXT SKILLS BEAT NO SKILL?
 ==================================================================================================================
- PART 1.  CURRENT MODELS: Qwen3-4B / Qwen3-8B / Qwen3.6-27B  (2026-12-23)
+ PART 1.  CURRENT MODELS: Qwen3-4B / Qwen3-8B / Qwen3.6-27B  (2026-12-24)
 ==================================================================================================================
  Every skill is trained once, with Qwen3-4B playing and Qwen3.6-27B editing, then tested on all three models.
  134 test games (valid_unseen), SkillOpt's runner, thinking on, T 1.0, up to 50 actions, one test pass per cell.
- Starting skill = the hand-written text SkillOpt begins from (516 words). SkillOpt = its trained result (747 words).
- WikiSkill is still training; its cells will be added.
+ Starting skill = the hand-written text SkillOpt begins from (516 words). SkillOpt = its trained result (747).
+ WikiSkill starts from no skill and writes its own (923 words).
+ WikiSkill on Qwen3.6-27B is still running; it will be added.
 
 ------------------------------------------------------------------------------------------------------------------
 GAMES WON %  (won/134)
 ------------------------------------------------------------------------------------------------------------------
-  model                     no skill      starting skill            SkillOpt
-  Qwen3-4B                28.4 ( 38)          41.8 ( 56)          66.4 ( 89)
-  Qwen3-8B                46.3 ( 62)          57.5 ( 77)          67.2 ( 90)
-  Qwen3.6-27B             60.4 ( 81)          79.9 (107)          71.6 ( 96)
+  model                     no skill      starting skill            SkillOpt           WikiSkill
+  Qwen3-4B                28.4 ( 38)          41.8 ( 56)          66.4 ( 89)          74.6 (100)
+  Qwen3-8B                46.3 ( 62)          57.5 ( 77)          67.2 ( 90)          76.9 (103)
+  Qwen3.6-27B             60.4 ( 81)          79.9 (107)          71.6 ( 96)             running
 
 ------------------------------------------------------------------------------------------------------------------
 PAIRED COMPARISONS  points [games newly won / newly lost] (exact McNemar p)
@@ -22,12 +23,17 @@ PAIRED COMPARISONS  points [games newly won / newly lost] (exact McNemar p)
                                                   Qwen3-4B                  Qwen3-8B               Qwen3.6-27B
   starting skill vs no skill         +13.4 [25/7] (0.002*)     +11.2 [27/12] (0.024)     +19.4 [28/2] (<.001*)
   SkillOpt vs no skill               +38.1 [55/4] (<.001*)     +20.9 [35/7] (<.001*)     +11.2 [26/11] (0.020)
+  WikiSkill vs no skill              +46.3 [66/4] (<.001*)     +30.6 [45/4] (<.001*)                   running
   SkillOpt vs starting skill         +24.6 [40/7] (<.001*)      +9.7 [26/13] (0.053)       -8.2 [6/17] (0.035)
+  WikiSkill vs starting skill        +32.8 [50/6] (<.001*)     +19.4 [33/7] (<.001*)                   running
+  WikiSkill vs SkillOpt                +8.2 [13/2] (0.007)       +9.7 [17/4] (0.007)                   running
 
-  * = also significant after correcting for all 9 comparisons (p < 0.0056). Without a star, treat p between
+  * = also significant after correcting for all 18 planned comparisons (p < 0.0028). Without a star, treat p between
   that and 0.05 as suggestive: it needs a repeat run.
-  Every skill beats no skill on every model. SkillOpt's training adds a lot over its starting skill on the 4B it was
+  Every finished skill cell beats no skill. SkillOpt's training adds a lot over its starting skill on the 4B it was
   trained with, less on the 8B, and scores LOWER than the starting skill on the 27B.
+  WikiSkill has the highest score on the 4B and the 8B. Its lead over the starting skill is clear on both; its lead over
+  SkillOpt (8-10 points) is suggestive: p = 0.007 on each, short of the corrected threshold.
 
 ------------------------------------------------------------------------------------------------------------------
 GAMES WON BY TASK TYPE
@@ -36,12 +42,17 @@ GAMES WON BY TASK TYPE
   Qwen3-4B  no skill                       9          13           7           4           2           3
   Qwen3-4B  starting skill                15          14          15           6           6           0
   Qwen3-4B  SkillOpt                      15          19          24          16          15           0
+  Qwen3-4B  WikiSkill                     15          19          25          18          16           7
   Qwen3-8B  no skill                       9          15          10          14           8           6
   Qwen3-8B  starting skill                11          15          21          13          16           1
   Qwen3-8B  SkillOpt                      13          18          25          18          12           4
+  Qwen3-8B  WikiSkill                     15          20          24          18          16          10
   Qwen3.6-27B  no skill                   10          20          16          13          11          11
   Qwen3.6-27B  starting skill             15          19          23          19          17          14
   Qwen3.6-27B  SkillOpt                   15          22          25          14           6          14
+
+  Two-object games: the starting skill and SkillOpt win 0 and 0 of 17 on the 4B (no skill 3); WikiSkill wins 7.
+  Its text tells the player to place the first object before looking for the second.
 
 ------------------------------------------------------------------------------------------------------------------
 WHY THE 27B DROPS WITH SKILLOPT'S SKILL: HEATING GAMES
@@ -50,20 +61,27 @@ WHY THE 27B DROPS WITH SKILLOPT'S SKILL: HEATING GAMES
                                                     never heated    never heated                      still lost
   Qwen3-4B  starting skill                     6               1               0              14               2
   Qwen3-4B  SkillOpt                          15               1               0               5               2
+  Qwen3-4B  WikiSkill                         16               0               0               4               3
   Qwen3-8B  starting skill                    16               0               0               5               2
   Qwen3-8B  SkillOpt                          12               3               0               5               3
+  Qwen3-8B  WikiSkill                         16               0               0               5               2
   Qwen3.6-27B  starting skill                 17               0               0               4               2
   Qwen3.6-27B  SkillOpt                        6              11               0               4               2
 
   SkillOpt added a wrong rule: put the object in the microwave, close it, then heat. In ALFWorld the object is heated
   while still held. The skill is reported as trained; the rule was not corrected by hand.
+  WikiSkill has a similar unneeded step for cooling (put it in the fridge, take it out). It did no visible harm:
+  Qwen3-4B wins 18 of 21, Qwen3-8B wins 18 of 21.
 
 ------------------------------------------------------------------------------------------------------------------
-TRAINING OF THE SKILLOPT SKILL
+TRAINING OF THE TWO SKILLS  (same 39 training and 140 validation games)
 ------------------------------------------------------------------------------------------------------------------
-  Validation on 140 valid_seen games: starting skill 37.1% -> best 70.7% at step 1; 1 of 4 edits accepted.
-  Limits: one training run and one test pass per cell. No skill (4B, 8B) and SkillOpt on 4B were tested earlier with the
-  same runner and settings; the other six cells ran on 2026-12-22/23.
+  SkillOpt : starting skill 37.1% -> best 70.7% at step 1; 1 of 4 edits accepted.
+  WikiSkill: no skill       39.3% -> best 78.6% at step 7; 3 of 8 edits accepted.
+  Validation scores are not comparable between methods: each trains in its own game runner. All test cells above use
+  SkillOpt's runner.
+  Limits: one training run per method and one test pass per cell. No skill (4B, 8B) and SkillOpt on 4B were tested
+  earlier with the same runner and settings; the other cells ran from 2026-12-22 on.
 
 
 ==================================================================================================================
