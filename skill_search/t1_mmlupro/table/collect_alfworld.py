@@ -107,4 +107,36 @@ for S, (w, q) in SIZES.items():
     b = json.load(open(f"{H}/alf_emb/step/{q}/build.json"))
     out["step"][S] = {"gate_acc": b["gate_acc"], "gate_layer": b["gate_layer"], "chosen": b["chosen"],
                       "n_selection_replies": b["n_selection_replies"]}
+
+
+def heat_outcome(d, r):
+    """how a heating game ended, from its accepted actions (counts only)"""
+    if int(r["hard"]):
+        return "won"
+    cv = json.load(open(f"{d}/predictions/{r['id']}/conversation.json"))
+    acts = [x["action"] for x in cv if "Nothing happens" not in x["env_feedback"]]
+    if any(x.startswith("heat ") for x in acts):
+        return "heated, still lost"
+    if any(re.match(r"(put|move) .*microwave", x) for x in acts):
+        return "put in microwave, never heated"
+    return "took something, never heated" if any(x.startswith("take ") for x in acts) else "took nothing"
+
+
+# Qwen3 set (2026-12-22): one skill per method, trained with Qwen3-4B playing + Qwen3.6-27B editing, tested on all three
+out["q3"] = {"cells": {}, "heat": {}, "words": {}}
+for m in ["4b", "8b", "27b"]:
+    for arm in ["none", "init", "so", "wk"]:
+        d = f"{SO}/alf_q3test_{m}_{arm}"
+        if os.path.exists(f"{d}/eval_summary.json"):
+            out["q3"]["cells"][f"{arm}-{m}"] = so_cell(f"alf_q3test_{m}_{arm}")
+            c = {}
+            for r in jl(f"{d}/results.jsonl"):
+                if r["task_type"] == "pick_heat_then_place_in_recep":
+                    k = heat_outcome(d, r)
+                    c[k] = c.get(k, 0) + 1
+            out["q3"]["heat"][f"{arm}-{m}"] = c
+for arm in ["init", "so", "wk"]:
+    if os.path.exists(f"{MQ}/skills_alf_q3/{arm}.md"):
+        out["q3"]["words"][arm] = words(f"{MQ}/skills_alf_q3/{arm}.md")["words"]
+out["q3"]["train_so"] = so_train("alf_fix_4b_r1")
 print(json.dumps(out))

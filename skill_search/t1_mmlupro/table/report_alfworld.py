@@ -48,7 +48,71 @@ def head(t):
 
 
 rule("=")
-p(" ALFWORLD: DO TEXT SKILLS BEAT NO SKILL?  WikiSkill vs SkillOpt, Qwen3.5-4B / 9B / Qwen3.8-27B")
+p(" ALFWORLD: DO TEXT SKILLS BEAT NO SKILL?")
+rule("=")
+
+# ================================================================ PART 1: Qwen3 set
+Q = D["q3"]
+QM = {"4b": "Qwen3-4B", "8b": "Qwen3-8B", "27b": "Qwen3.6-27B"}
+QA = [(k, lab) for k, lab in [("none", "no skill"), ("init", "starting skill"), ("so", "SkillOpt"), ("wk", "WikiSkill")]
+      if all(f"{k}-{m}" in Q["cells"] for m in QM)]
+C.update({f"q3-{k}": v for k, v in Q["cells"].items()})
+p(" PART 1.  CURRENT MODELS: Qwen3-4B / Qwen3-8B / Qwen3.6-27B  (2026-12-23)")
+rule("=")
+p(" Every skill is trained once, with Qwen3-4B playing and Qwen3.6-27B editing, then tested on all three models.")
+p(" 134 test games (valid_unseen), SkillOpt's runner, thinking on, T 1.0, up to 50 actions, one test pass per cell.")
+p(f" Starting skill = the hand-written text SkillOpt begins from ({Q['words']['init']} words). SkillOpt = its trained result ({Q['words']['so']} words).")
+if len(QA) == 3:
+    p(" WikiSkill is still training; its cells will be added.")
+head("GAMES WON %  (won/134)")
+p(f"  {'model':<14}" + "".join(f"{lab:>20}" for _, lab in QA))
+for m in QM:
+    p(f"  {QM[m]:<14}" + "".join(f"{f'{acc(f"q3-{k}-{m}"):.1f} ({sum(x["y"] for x in C[f"q3-{k}-{m}"].values()):>3})':>20}" for k, _ in QA))
+head("PAIRED COMPARISONS  points [games newly won / newly lost] (exact McNemar p)")
+PAIRS = [(k, "none") for k, _ in QA[1:]] + [(k, "init") for k, _ in QA[2:]] + ([("wk", "so")] if len(QA) == 4 else [])
+NT = len(PAIRS) * 3
+LAB = dict(QA)
+p(f"  {'':<30}" + "".join(f"{QM[m]:>26}" for m in QM))
+for b, a_ in PAIRS:
+    row = f"  {LAB[b] + ' vs ' + LAB[a_]:<30}"
+    for m in QM:
+        g, l, pv = mcnemar(f"q3-{a_}-{m}", f"q3-{b}-{m}")
+        cell = f"{100 * (g - l) / 134:+.1f} [{g}/{l}] ({f'{pv:.3f}' if pv >= .001 else '<.001'}{'*' if pv < .05 / NT else ''})"
+        row += f"{cell:>26}"
+    p(row)
+p("")
+p(f"  * = also significant after correcting for all {NT} comparisons (p < {.05 / NT:.4f}). Without a star, treat p between")
+p("  that and 0.05 as suggestive: it needs a repeat run.")
+p("  Every skill beats no skill on every model. SkillOpt's training adds a lot over its starting skill on the 4B it was")
+p("  trained with, less on the 8B, and scores LOWER than the starting skill on the 27B.")
+head("GAMES WON BY TASK TYPE")
+qt = sorted({x["t"] for x in C["q3-none-4b"].values()})
+SH = {"look_at_obj_in_light": "look", "pick_and_place": "pick", "pick_clean_then_place_in_recep": "clean",
+      "pick_cool_then_place_in_recep": "cool", "pick_heat_then_place_in_recep": "heat", "pick_two_obj_and_place": "two"}
+nq = {t: sum(x["t"] == t for x in C["q3-none-4b"].values()) for t in qt}
+p(f"  {'':<30}" + "".join(f"{f'{SH.get(t, t)} ({nq[t]})':>12}" for t in qt))
+for m in QM:
+    for k, lab in QA:
+        p(f"  {QM[m] + '  ' + lab:<30}" + "".join(f"{sum(x['y'] for x in C[f'q3-{k}-{m}'].values() if x['t'] == t):>12}" for t in qt))
+head("WHY THE 27B DROPS WITH SKILLOPT'S SKILL: HEATING GAMES")
+HK = ["won", "put in microwave, never heated", "took something, never heated", "took nothing", "heated, still lost"]
+p(f"  {'':<30}" + "".join(f"{h:>16}" for h in ["won", "in microwave,", "took it,", "took nothing", "heated,"]))
+p(f"  {'':<30}" + "".join(f"{h:>16}" for h in ["", "never heated", "never heated", "", "still lost"]))
+for m in QM:
+    for k, lab in QA[1:]:
+        p(f"  {QM[m] + '  ' + lab:<30}" + "".join(f"{Q['heat'][f'{k}-{m}'].get(h, 0):>16}" for h in HK))
+p("")
+p("  SkillOpt added a wrong rule: put the object in the microwave, close it, then heat. In ALFWorld the object is heated")
+p("  while still held. The skill is reported as trained; the rule was not corrected by hand.")
+t_ = Q["train_so"]
+head("TRAINING OF THE SKILLOPT SKILL")
+p(f"  Validation on {t_['val_n']} valid_seen games: starting skill {100 * t_['val_baseline']:.1f}% -> best {100 * t_['best']:.1f}% at step {t_['best_step']}; "
+  f"{t_['accepted']} of {len(t_['steps'])} edits accepted.")
+p("  Limits: one training run and one test pass per cell. No skill (4B, 8B) and SkillOpt on 4B were tested earlier with the")
+p("  same runner and settings; the other six cells ran on 2026-12-22/23.")
+p(""); p("")
+rule("=")
+p(" PART 2.  EARLIER MODELS: WikiSkill vs SkillOpt, Qwen3.5-4B / 9B / Qwen3.8-27B")
 rule("=")
 p(" 134 test games (valid_unseen, SkillOpt's alfworld_path_split), one training run per cell, one test pass.")
 p(" Skill editor Qwen3.8-27B for both methods. Up to 50 actions per game. Solved = game won (hard).")

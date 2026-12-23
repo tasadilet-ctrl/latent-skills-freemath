@@ -1,5 +1,73 @@
 ==================================================================================================================
- ALFWORLD: DO TEXT SKILLS BEAT NO SKILL?  WikiSkill vs SkillOpt, Qwen3.5-4B / 9B / Qwen3.8-27B
+ ALFWORLD: DO TEXT SKILLS BEAT NO SKILL?
+==================================================================================================================
+ PART 1.  CURRENT MODELS: Qwen3-4B / Qwen3-8B / Qwen3.6-27B  (2026-12-23)
+==================================================================================================================
+ Every skill is trained once, with Qwen3-4B playing and Qwen3.6-27B editing, then tested on all three models.
+ 134 test games (valid_unseen), SkillOpt's runner, thinking on, T 1.0, up to 50 actions, one test pass per cell.
+ Starting skill = the hand-written text SkillOpt begins from (516 words). SkillOpt = its trained result (747 words).
+ WikiSkill is still training; its cells will be added.
+
+------------------------------------------------------------------------------------------------------------------
+GAMES WON %  (won/134)
+------------------------------------------------------------------------------------------------------------------
+  model                     no skill      starting skill            SkillOpt
+  Qwen3-4B                28.4 ( 38)          41.8 ( 56)          66.4 ( 89)
+  Qwen3-8B                46.3 ( 62)          57.5 ( 77)          67.2 ( 90)
+  Qwen3.6-27B             60.4 ( 81)          79.9 (107)          71.6 ( 96)
+
+------------------------------------------------------------------------------------------------------------------
+PAIRED COMPARISONS  points [games newly won / newly lost] (exact McNemar p)
+------------------------------------------------------------------------------------------------------------------
+                                                  Qwen3-4B                  Qwen3-8B               Qwen3.6-27B
+  starting skill vs no skill         +13.4 [25/7] (0.002*)     +11.2 [27/12] (0.024)     +19.4 [28/2] (<.001*)
+  SkillOpt vs no skill               +38.1 [55/4] (<.001*)     +20.9 [35/7] (<.001*)     +11.2 [26/11] (0.020)
+  SkillOpt vs starting skill         +24.6 [40/7] (<.001*)      +9.7 [26/13] (0.053)       -8.2 [6/17] (0.035)
+
+  * = also significant after correcting for all 9 comparisons (p < 0.0056). Without a star, treat p between
+  that and 0.05 as suggestive: it needs a repeat run.
+  Every skill beats no skill on every model. SkillOpt's training adds a lot over its starting skill on the 4B it was
+  trained with, less on the 8B, and scores LOWER than the starting skill on the 27B.
+
+------------------------------------------------------------------------------------------------------------------
+GAMES WON BY TASK TYPE
+------------------------------------------------------------------------------------------------------------------
+                                   look (18)   pick (24)  clean (31)   cool (21)   heat (23)    two (17)
+  Qwen3-4B  no skill                       9          13           7           4           2           3
+  Qwen3-4B  starting skill                15          14          15           6           6           0
+  Qwen3-4B  SkillOpt                      15          19          24          16          15           0
+  Qwen3-8B  no skill                       9          15          10          14           8           6
+  Qwen3-8B  starting skill                11          15          21          13          16           1
+  Qwen3-8B  SkillOpt                      13          18          25          18          12           4
+  Qwen3.6-27B  no skill                   10          20          16          13          11          11
+  Qwen3.6-27B  starting skill             15          19          23          19          17          14
+  Qwen3.6-27B  SkillOpt                   15          22          25          14           6          14
+
+------------------------------------------------------------------------------------------------------------------
+WHY THE 27B DROPS WITH SKILLOPT'S SKILL: HEATING GAMES
+------------------------------------------------------------------------------------------------------------------
+                                             won   in microwave,        took it,    took nothing         heated,
+                                                    never heated    never heated                      still lost
+  Qwen3-4B  starting skill                     6               1               0              14               2
+  Qwen3-4B  SkillOpt                          15               1               0               5               2
+  Qwen3-8B  starting skill                    16               0               0               5               2
+  Qwen3-8B  SkillOpt                          12               3               0               5               3
+  Qwen3.6-27B  starting skill                 17               0               0               4               2
+  Qwen3.6-27B  SkillOpt                        6              11               0               4               2
+
+  SkillOpt added a wrong rule: put the object in the microwave, close it, then heat. In ALFWorld the object is heated
+  while still held. The skill is reported as trained; the rule was not corrected by hand.
+
+------------------------------------------------------------------------------------------------------------------
+TRAINING OF THE SKILLOPT SKILL
+------------------------------------------------------------------------------------------------------------------
+  Validation on 140 valid_seen games: starting skill 37.1% -> best 70.7% at step 1; 1 of 4 edits accepted.
+  Limits: one training run and one test pass per cell. No skill (4B, 8B) and SkillOpt on 4B were tested earlier with the
+  same runner and settings; the other six cells ran on 2026-12-22/23.
+
+
+==================================================================================================================
+ PART 2.  EARLIER MODELS: WikiSkill vs SkillOpt, Qwen3.5-4B / 9B / Qwen3.8-27B
 ==================================================================================================================
  134 test games (valid_unseen, SkillOpt's alfworld_path_split), one training run per cell, one test pass.
  Skill editor Qwen3.8-27B for both methods. Up to 50 actions per game. Solved = game won (hard).
