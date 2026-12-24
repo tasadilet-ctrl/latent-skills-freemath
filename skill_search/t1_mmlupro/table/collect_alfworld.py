@@ -18,7 +18,7 @@ def jl(p):
 
 def so_cell(name):
     rows = jl(f"{SO}/{name}/results.jsonl")
-    return {r["id"].replace("test:", ""): {"y": int(r["hard"]), "t": r["task_type"], "turns": r.get("n_turns")} for r in rows}
+    return {r["id"].replace("test:", "").replace("val:", ""): {"y": int(r["hard"]), "t": r["task_type"], "turns": r.get("n_turns")} for r in rows}
 
 
 def wk_cell(name):
@@ -143,4 +143,14 @@ out["q3"]["train_so"] = so_train("alf_fix_4b_r1")
 st = json.load(open(f"{H}/wk_alf_q3/4b_r1/runs/state.json"))
 out["q3"]["train_wk"] = {"val_n": 140, "val_baseline": st["baseline"], "best": st["r_best"],
                          "steps": [{"step": h["iter"], "val": h["r_val"], "accepted": bool(h["accepted"])} for h in st["history"]]}
+# trained vectors (alf_distill/): 140 validation games, Qwen3-4B, + match to the skill text on held-out training games
+out["q3val"] = {"cells": {}, "fid": {}, "own_fid": {}, "n_params": {}}
+for v in ["none", "text", "vecall", "constq32", "xattn32", "soft128", "soft32", "soft8", "soft1"]:
+    out["q3val"]["cells"][v] = so_cell(f"vq3_val_{v}")
+for t in ["skill", "placebo"]:
+    d = json.load(open(f"{H}/alf_distill/q3_4b/out/full_{t}/log.json"))
+    out["q3val"]["fid"][t] = d["held"]["skillrep"]["fid"]
+    out["q3val"]["own_fid"][t] = {k: x[0] for k, x in d["best"].items()}
+    out["q3val"]["n_params"] = d["n_params"]
+    out["q3val"]["n_held"] = [d["held"]["skillrep"]["n"], len(set(d["held"]["skillrep"]["game"]))]
 print(json.dumps(out))

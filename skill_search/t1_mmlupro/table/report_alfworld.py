@@ -2,6 +2,7 @@
   python3 report_alfworld.py alfworld_collected.json   -> RESULTS_ALFWORLD.txt (+ .png render)
 Input: collect_alfworld.py output (per-game outcomes on the 134 valid_unseen games + training records)."""
 import json
+import random
 import sys
 from math import comb
 
@@ -132,6 +133,51 @@ p("  Validation scores are not comparable between methods: each trains in its ow
 p("  SkillOpt's runner.")
 p("  Limits: one training run per method and one test pass per cell. No skill (4B, 8B) and SkillOpt on 4B were tested")
 p("  earlier with the same runner and settings; the other cells ran from 2026-12-22 on.")
+
+# ---------------------------------------------------------------- trained vectors, validation games
+X = D["q3val"]
+XV = [("vecall", "one vector per layer", "layer"), ("xattn32", "32 vectors, read by state", "state"),
+      ("constq32", "32 vectors, fixed reading", "control"), ("soft128", "128 vectors in the prompt", "prompt"),
+      ("soft32", "32 vectors in the prompt", "prompt"), ("soft8", "8 vectors in the prompt", "prompt"),
+      ("soft1", "1 vector in the prompt", "prompt")]
+PICK = {"vecall", "xattn32", "soft128"}
+xids = sorted(X["cells"]["none"])
+assert all(sorted(c) == xids for c in X["cells"].values())
+_rng = random.Random(0)
+BOOT = [_rng.choices(range(len(xids)), k=len(xids)) for _ in range(10000)]
+
+
+def xdiff(a, b):
+    """games won, a - b, in points, with a 95% paired bootstrap interval over games"""
+    e = [X["cells"][a][i]["y"] - X["cells"][b][i]["y"] for i in xids]
+    z = sorted(100 * sum(e[i] for i in s) / len(e) for s in BOOT)
+    return f"{100 * sum(e) / len(e):+.1f} [{z[250]:+.1f}, {z[9749]:+.1f}]"
+
+
+head("TRAINED VECTORS IN PLACE OF THE SKILL TEXT: 140 VALIDATION GAMES, Qwen3-4B  (not the test set)")
+p("  The vectors are trained so that Qwen3-4B WITHOUT the text predicts the same words as Qwen3-4B WITH the WikiSkill text.")
+p("  valid_seen games, thinking on, T 1.0, one training run and one pass per row. No test game has been played with vectors.")
+p("")
+p(f"  {'':<30}{'won %':>7}{'(won)':>7}{'vs no skill [95%]':>24}{'vs skill text [95%]':>24}{'match':>8}{'control':>9}")
+for v, lab, _ in [("none", "no skill", ""), ("text", "skill text (WikiSkill)", "")] + XV:
+    w = sum(x["y"] for x in X["cells"][v].values())
+    row = f"  {('> ' if v in PICK else '  ') + lab:<30}{100 * w / len(xids):>7.1f}{f'({w})':>7}"
+    row += f"{xdiff(v, 'none') if v != 'none' else '':>24}{xdiff(v, 'text') if v != 'text' else '':>24}"
+    p(row + (f"{X['fid']['skill'][v]:>8.2f}{round(X['fid']['placebo'][v], 2) + 0.0:>9.2f}" if v in X["fid"]["skill"] else ""))
+p("")
+p("  > = best of its family (per layer / read by state / in the prompt): goes on to the test games with three training runs.")
+p("  The fixed reading goes on too, as a control.")
+p(f"  match = share of the gap between no skill and skill text that is closed, on {X['n_held'][0]} replies from {X['n_held'][1]} held-out training")
+p("  games (0 = like no skill, 1 = like the text). control = the same vectors trained on an irrelevant text.")
+p("  intervals: paired bootstrap over games, 10,000 resamples. They leave out the luck of the training run.")
+p("")
+p("  Every version beats no skill. All but the single prompt vector come within about 5 points of the text itself.")
+p("  None is shown to be better than the text: the leads of about 5 points may be luck, and choosing the winners on these")
+p("  same games makes them look slightly better than they are.")
+p(f"  Reading by state against fixed reading: {xdiff('xattn32', 'constq32')} points, so games do not show that it is needed.")
+p("  A closer match did not mean more wins: one vector per layer is fifth on match and first in games.")
+p("  128 beat 32 and 8 prompt vectors by one game, so that choice is close to a coin flip.")
+p(f"  The per-layer control learned its own text poorly ({X['own_fid']['placebo']['vecall']:.2f} on that text) and is being retrained at a lower rate.")
 p(""); p("")
 rule("=")
 p(" PART 2.  EARLIER MODELS: WikiSkill vs SkillOpt, Qwen3.5-4B / 9B / Qwen3.8-27B")
@@ -158,7 +204,8 @@ p("")
 p("  The same skills as STEERING VECTORS (Adil's pipeline) do nothing measurable: " +
   "/".join(f"{acc(f'EMB-nothing-{s}') - acc(f'EMB-eagernone-{s}'):+.1f}" for s in SIZES) + " vs no skill,")
 p("  equal to a content-free control vector (see EMBEDDING SKILLS). Rakhat's STEP VECTORS (per-task-type vectors")
-p("  at the action token / on the reasoning) also match no skill, even with the true task type. Skills work as text, not as vectors.")
+p("  at the action token / on the reasoning) also match no skill, even with the true task type.")
+p("  These vectors were computed from activations, not trained; vectors TRAINED to imitate the text do work (see Part 1).")
 
 # ---------------------------------------------------------------- accuracy matrix
 head("ACCURACY %  (solved/134)")

@@ -1,0 +1,32 @@
+# ALFWorld evaluation protocol (fixed 2026-12-24, before any trained-vector score on held-out or test games)
+
+Reference papers: WikiSkill (arXiv:2608.27454) and CompactSkills (arXiv:2612.07134).
+
+**Test set.** The 134 valid_unseen games, up to 50 actions, SkillOpt's runner, thinking on, T 1.0.
+Models: Qwen3-4B, Qwen3-8B, Qwen3.6-27B. Every skill is trained with Qwen3-4B playing and Qwen3.6-27B editing.
+
+**Text skills (as WikiSkill Sec. 4.2).** Three independent training runs per method (SkillOpt, WikiSkill). Each of the
+three skills is tested once per model; the score is the mean of the three. No skill and the starting skill have no
+training, so they get three test passes. Run 1 of every cell already exists and is kept whatever runs 2-3 show.
+
+**Vector skills.** The source is the WikiSkill run-1 text (chosen by validation score, before this protocol).
+1. Fidelity on held-out training games is reported before any test game is played.
+2. The versions to test are chosen by games won on the 140 valid_seen games: the best version of each family (one vector per
+   layer / vectors in the prompt / state-reading vectors). No choice uses test games.
+3. Each chosen version is trained with three seeds and each seed is tested once; mean of three.
+4. Controls, same procedure: the same version trained on irrelevant text; the fixed-query module; random vectors of the
+   same size (where defined); no skill and the skill text on the same server settings.
+
+**Statistics.** Mean over the three runs, with the standard deviation between runs. Comparisons: paired bootstrap over games
+(10,000 resamples; runs are resampled as well, so training luck counts), two-sided p, 95% interval, with Holm correction inside each
+family of comparisons (text; vectors). All planned cells are reported, including failures.
+
+**Known differences from the papers.** Different models (Qwen3 / 3.6, not Qwen3.5) and thinking on, so absolute scores are not
+comparable; compare gains over no skill. WikiSkill starts every method from an empty skill; our SkillOpt starts from its
+hand-written skill, so a SkillOpt-from-empty arm is needed before ranking the two methods. Validation is 140 games, not 18.
+CompactSkills does not state its split, number of runs, or thinking mode in the text we could read.
+
+**Log of later decisions (2026-12-24, before any test game with vectors).**
+- Versions chosen on validation: vecall (113/140), xattn32 (112), soft128 (105; soft32 and soft8 won 104). constq32 = fixed-query control.
+- The irrelevant-text control gets its own learning rates (same grids, 100 steps, dev games), because vecall diverged at the
+  skill's rate. All three control seeds use the new rates; the first control run (out/full_placebo) stays on record.
