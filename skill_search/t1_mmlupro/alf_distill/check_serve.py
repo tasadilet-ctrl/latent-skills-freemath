@@ -8,7 +8,7 @@ import urllib.request
 
 import torch
 
-from common import DEV, P, load_model, render
+from common import DEV, MODEL, P, load_model, render
 from serve_ext import layer_delta
 from soft_proxy import reserved, soft_ids
 
@@ -70,7 +70,7 @@ with torch.no_grad():
     ds, dp = [], []
     for r in rows[:8]:
         ids = stud(r["body"])
-        q = {"model": "Qwen/Qwen3-4B", "prompt": ids, "temperature": 0, "max_tokens": 200, "logprobs": 1, "return_token_ids": True}
+        q = {"model": MODEL, "prompt": ids, "temperature": 0, "max_tokens": 200, "logprobs": 1, "return_token_ids": True}
         c = json.loads(urllib.request.urlopen(urllib.request.Request(url + "/v1/completions", json.dumps(q).encode(),
                        {"Content-Type": "application/json"}), timeout=600).read())["choices"][0]
         y, sv = c["token_ids"], torch.tensor(c["logprobs"]["token_logprobs"], device=DEV)

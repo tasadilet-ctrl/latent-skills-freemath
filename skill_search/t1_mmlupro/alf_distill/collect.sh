@@ -7,8 +7,8 @@
 #   collect.sh <gpu> <skill|none>   -> ~/alf_distill/q3_4b/rec_<arm>.jsonl, "alf_distill" lines in ~/t1_mq/jobs.txt
 set -uo pipefail
 G=$1; ARM=$2
-D=$(cd "$(dirname "$0")" && pwd); W=$HOME/skillopt_work; P=$HOME/alf_distill/q3_4b; E=$HOME/alf_emb
-TARGET=Qwen/Qwen3-4B; NAME=alf_distill_q3_4b_$ARM; OUT=$W/outputs/$NAME; REC=$P/rec_$ARM.jsonl
+SZ=${ALF_DISTILL_SIZE:-4b}; D=$(cd "$(dirname "$0")" && pwd); W=$HOME/skillopt_work; P=$HOME/alf_distill/q3_$SZ; E=$HOME/alf_emb
+TARGET=Qwen/Qwen3-${SZ^^}; NAME=alf_distill_q3_${SZ}_$ARM; OUT=$W/outputs/$NAME; REC=$P/rec_$ARM.jsonl
 export HF_HUB_OFFLINE=1 PATH=$W/vllm_env/bin:$PATH ALFWORLD_DATA=$HOME/.cache/alfworld
 log() { echo "$(date '+%F %T') alf_distill $*" | tee -a $HOME/t1_mq/jobs.txt; }
 [ -e $P/collect_$ARM.done ] && { log "collect $ARM exists"; exit 0; }

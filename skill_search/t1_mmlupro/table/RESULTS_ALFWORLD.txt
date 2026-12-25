@@ -90,7 +90,7 @@ TRAINING OF THE TWO SKILLS  (same 39 training and 140 validation games)
 TRAINED VECTORS IN PLACE OF THE SKILL TEXT: 140 VALIDATION GAMES, Qwen3-4B  (not the test set)
 ------------------------------------------------------------------------------------------------------------------
   The vectors are trained so that Qwen3-4B WITHOUT the text predicts the same words as Qwen3-4B WITH the WikiSkill text.
-  valid_seen games, thinking on, T 1.0, one training run and one pass per row. No test game has been played with vectors.
+  valid_seen games, thinking on, T 1.0, one training run and one pass per row. The test games follow below.
 
                                   won %  (won)       vs no skill [95%]     vs skill text [95%]   match  control
     no skill                       40.7   (57)                            -35.0 [-45.0, -25.0]
@@ -115,7 +115,55 @@ TRAINED VECTORS IN PLACE OF THE SKILL TEXT: 140 VALIDATION GAMES, Qwen3-4B  (not
   Reading by state against fixed reading: +1.4 [-2.9, +5.7] points, so games do not show that it is needed.
   A closer match did not mean more wins: one vector per layer is fifth on match and first in games.
   128 beat 32 and 8 prompt vectors by one game, so that choice is close to a coin flip.
-  The per-layer control learned its own text poorly (0.26 on that text) and is being retrained at a lower rate.
+  The per-layer control learned its own text poorly (0.26 on that text); it was retrained at a lower rate for the test games.
+
+------------------------------------------------------------------------------------------------------------------
+TRAINED VECTORS IN PLACE OF THE SKILL TEXT: 134 TEST GAMES, Qwen3-4B, THREE RUNS PER ROW
+------------------------------------------------------------------------------------------------------------------
+  valid_unseen games, thinking on, T 1.0. Vectors: three training runs, one test pass each. No skill and skill text: three test
+  passes. The versions were chosen on the validation games above, before any of these games was played.
+
+                                   run 1   run 2   run 3     mean     SD    match to the text
+  no skill                          31.3    29.9    26.1     29.1    2.7
+  skill text (WikiSkill)            72.4    74.6    68.7     71.9    3.0
+  one vector per layer              72.4    73.1    68.7     71.4    2.4                 0.81
+  32 vectors, read by state         73.9    73.9    71.6     73.1    1.3                 0.91
+  128 vectors in the prompt         75.4    75.4    75.4     75.4    0.0                 0.90
+  32 vectors, fixed reading         76.1    75.4    74.6     75.4    0.7                 0.82
+  irrelevant text, per layer        33.6    34.3    30.6     32.8    2.0                 0.00
+  irrelevant text, by state         29.9    35.8    33.6     33.1    3.0                -0.01
+  irrelevant text, in prompt        30.6    33.6    29.1     31.1    2.3                -0.06
+
+  difference, points                                           mean      95% interval        p   p (Holm)
+  skill text (WikiSkill) vs no skill                          +42.8    [+33.6, +51.7]    <.001      0.003
+  one vector per layer vs no skill                            +42.3    [+33.6, +51.0]    <.001      0.003
+  32 vectors, read by state vs no skill                       +44.0    [+35.6, +53.0]    <.001      0.003
+  128 vectors in the prompt vs no skill                       +46.3    [+37.6, +55.0]    <.001      0.003
+  32 vectors, fixed reading vs no skill                       +46.3    [+37.8, +54.7]    <.001      0.003
+  irrelevant text, per layer vs no skill                       +3.7      [-2.2, +9.7]    0.235      1.000
+  irrelevant text, by state vs no skill                        +4.0     [-2.0, +10.2]    0.206      1.000
+  irrelevant text, in prompt vs no skill                       +2.0      [-3.7, +8.0]    0.513      1.000
+  one vector per layer vs irrelevant text, per layer          +38.6    [+30.1, +47.3]    <.001      0.003
+  32 vectors, read by state vs irrelevant text, by state      +40.0    [+31.1, +49.0]    <.001      0.003
+  128 vectors in the prompt vs irrelevant text, in prompt     +44.3    [+35.6, +53.0]    <.001      0.003
+  one vector per layer vs skill text (WikiSkill)               -0.5      [-6.2, +5.5]    0.920      1.000
+  32 vectors, read by state vs skill text (WikiSkill)          +1.2      [-3.7, +6.5]    0.665      1.000
+  128 vectors in the prompt vs skill text (WikiSkill)          +3.5      [-1.2, +8.5]    0.156      1.000
+  32 vectors, fixed reading vs skill text (WikiSkill)          +3.5      [-2.0, +9.0]    0.231      1.000
+  32 vectors, read by state vs 32 vectors, fixed reading       -2.2      [-6.5, +1.7]    0.305      1.000
+
+  intervals and p: paired bootstrap, 10,000 resamples of games and of runs. Holm corrects for all 16 comparisons listed.
+  irrelevant text = the same kind of vectors, trained the same way to imitate a text that has nothing to do with the task.
+  match = as above, on held-out training games, mean of three training runs.
+
+  Trained vectors can stand in for the skill text on Qwen3-4B: all four versions raise the games won from 29% to 71-75%, as the
+  text does (72%). The gain comes from what the text says: the same vectors trained on an irrelevant text stay near no skill.
+  No version is shown to be better or worse than the text. The intervals still allow 6 points worse to 9 points better.
+  Reading by state is not shown to help over the fixed reading, although it matches the text more closely (0.91 against 0.82).
+  The three runs of the 128 prompt vectors all won 101 games, by chance: 6-8 games ended differently between any two runs.
+  Limits: one model and one skill text (WikiSkill run 1), so this says nothing yet about other texts or model sizes. The control
+  vectors matched their own text less well per layer (0.61) and by state (0.68) than in the prompt (0.88).
+  Still to run: random vectors as a second control, planned in the protocol.
 
 
 ==================================================================================================================

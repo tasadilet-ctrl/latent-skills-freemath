@@ -14,6 +14,10 @@ export HF_HUB_OFFLINE=1 PATH=$HOME/skillopt_work/vllm_env/bin:$PATH ALFWORLD_DAT
 export WK_DIR=$WK SKILLOPT_DIR=$SO WIKISKILL_WORKERS=${WORKERS:-48} TARGET_THINKING=1 OPT_THINKING=1
 tag=4b_r$R${SMOKE:+_smoke}; ws=$OUT/$tag
 [ -f $ws/DONE ] && { echo "[wk q3] $tag exists"; exit 0; }
+# the vector test games go before the repeat runs (2026-12-25); then wait until both GPUs are free again
+[ -z "${SMOKE:-}" ] && [ $R != 1 ] && [ ! -f $HOME/alf_distill/q3_4b/VEC_TESTS_DONE ] && {
+  bash $HOME/alf_distill/code_q3/vec_tests.sh
+  while [ "$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | awk '$1<=2000' | wc -l)" -lt 2 ]; do sleep 30; done; }
 free_port() { while :; do p=$((20000 + RANDOM % 20000)); ss -ltn | awk '{print $4}' | grep -q ":$p\$" || { echo $p; return; }; done; }
 PT=$(free_port); PO=$(free_port); while [ "$PO" = "$PT" ]; do PO=$(free_port); done
 CUDA_VISIBLE_DEVICES=0 VLLM_CACHE_ROOT=/dev/shm/$USER-wkt vllm serve $TGT --port $PT --max-model-len 40960 \

@@ -1,4 +1,4 @@
-"""Shared settings of the context distillation, Qwen3-4B with thinking ON (2026-12-22; was Qwen3.5-4B, thinking off).
+"""Shared settings of the context distillation, thinking ON (2026-12-22). ALF_DISTILL_SIZE = 4b (default) | 8b | 27b.
 ALF_DISTILL_DIR / ALF_DISTILL_DEV override the data folder and device (used by the CPU smoke test only)."""
 import os
 import sys
@@ -8,7 +8,8 @@ import torch
 sys.path.insert(0, os.path.expanduser("~/alf_emb/code"))
 import alf_common as AC  # noqa: E402
 
-MODEL, TAG = "Qwen/Qwen3-4B", "q3_4b"
+SIZE = os.environ.get("ALF_DISTILL_SIZE", "4b")
+MODEL, TAG = {"4b": "Qwen/Qwen3-4B", "8b": "Qwen/Qwen3-8B", "27b": "Qwen/Qwen3.6-27B"}[SIZE], f"q3_{SIZE}"
 P = os.path.expanduser(os.environ.get("ALF_DISTILL_DIR", f"~/alf_distill/{TAG}"))
 DEV = os.environ.get("ALF_DISTILL_DEV", "cuda")
 MAXY = int(os.environ.get("ALF_DISTILL_MAXY", 2048))   # 90-99% of Qwen3-4B's replies are shorter (1024: 66-90%)

@@ -153,4 +153,16 @@ for t in ["skill", "placebo"]:
     out["q3val"]["own_fid"][t] = {k: x[0] for k, x in d["best"].items()}
     out["q3val"]["n_params"] = d["n_params"]
     out["q3val"]["n_held"] = [d["held"]["skillrep"]["n"], len(set(d["held"]["skillrep"]["game"]))]
+# trained vectors on the 134 test games (alf_distill/vec_tests.sh): Qwen3-4B, three passes / training seeds per row
+out["q3vec"] = {"cells": {}, "fid": {}, "own_fid": {}}
+for v in ["none", "text"]:
+    for i in "123":
+        out["q3vec"]["cells"][f"{v}_{i}"] = so_cell(f"vq3_test_{v}_p{i}")
+for v in ["vecall", "xattn32", "soft128", "constq32", "vecall_ctl", "xattn32_ctl", "soft128_ctl"]:
+    for s in "012":
+        out["q3vec"]["cells"][f"{v}_{int(s) + 1}"] = so_cell(f"vq3_test_{v}_s{s}")
+for t, runs in [("skill", ["full_skill", "seed_skill_1", "seed_skill_2"]), ("placebo", [f"seed_placebo_{s}" for s in "012"])]:
+    d = [json.load(open(f"{H}/alf_distill/q3_4b/out/{r}/log.json")) for r in runs]
+    out["q3vec"]["fid"][t] = [x["held"]["skillrep"]["fid"] for x in d]
+    out["q3vec"]["own_fid"][t] = [{k: b[0] for k, b in x["best"].items()} for x in d]
 print(json.dumps(out))

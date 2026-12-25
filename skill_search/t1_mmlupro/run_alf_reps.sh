@@ -8,7 +8,7 @@ W=$HOME/skillopt_work; O=$W/outputs; K=skills_alf_q3; PLAY=$HOME/alf_distill/cod
 log() { echo "$(date '+%F %T') $*" | tee -a jobs.txt; }
 free2() { while [ "$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | awk '$1<=2000' | wc -l)" -lt 2 ]; do sleep 60; done; }
 # vector runs go first: wait for seeds.sh, then up to 60 min for vec_tests.sh to begin, then until it ends
-busy() { pgrep -u $USER -f "bash (val_games|seeds|vec_tests).sh" >/dev/null; }
+busy() { pgrep -u $USER -f "(val_games|seeds|vec_tests).sh$" >/dev/null; }
 idle=0; while [ $idle -lt 60 ]; do busy && idle=0 || idle=$((idle + 1)); [ -f $HOME/alf_distill/q3_4b/VEC_TESTS_DONE ] && ! busy && break; sleep 60; done
 log "ALF_REPS start"
 tests() {  # r: all cells of repeat r, 27B on GPU 0, 4B then 8B on GPU 1

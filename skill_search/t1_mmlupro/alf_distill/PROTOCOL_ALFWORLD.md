@@ -30,3 +30,16 @@ CompactSkills does not state its split, number of runs, or thinking mode in the 
 - Versions chosen on validation: vecall (113/140), xattn32 (112), soft128 (105; soft32 and soft8 won 104). constq32 = fixed-query control.
 - The irrelevant-text control gets its own learning rates (same grids, 100 steps, dev games), because vecall diverged at the
   skill's rate. All three control seeds use the new rates; the first control run (out/full_placebo) stays on record.
+
+**Later decisions (2026-12-25, 15:00, while the Qwen3-4B vector test games were running).**
+- Order (user, changed twice that day): text repeats first, unchanged, right after the Qwen3-4B vector test games; the random and
+  Qwen3-8B vector work below comes after the text skills.
+- Random vectors: three rand_soft128 and three rand_vecall passes; a pass is stopped after 90 minutes and reported as unfinished.
+- Qwen3-8B vectors: the versions chosen on Qwen3-4B (vecall, xattn32, soft128, constq32 as control), not chosen again. Own games,
+  teacher replies and learning rates; five rates for the skill and the irrelevant text alike. Three seeds each.
+
+**Qwen3-4B vector test games finished (2026-12-25, 18:52).** All 27 passes complete (134 games each, all 21 vector server checks passed).
+- `vec_tests.sh` first logged "VEC_TESTS_FAILED 108/27": its count also matched the shard folders. Count fixed, no game was replayed.
+- Fixed while writing the report, after the scores were seen: the Holm family is all 16 comparisons listed in the report (every row
+  against no skill, vectors against their irrelevant-text control and against the text, state reading against fixed reading).
+- Random vectors not run yet.
