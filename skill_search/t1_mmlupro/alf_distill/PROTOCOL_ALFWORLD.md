@@ -43,3 +43,11 @@ CompactSkills does not state its split, number of runs, or thinking mode in the 
 - Fixed while writing the report, after the scores were seen: the Holm family is all 16 comparisons listed in the report (every row
   against no skill, vectors against their irrelevant-text control and against the text, state reading against fixed reading).
 - Random vectors not run yet.
+
+**Text repeats finished (2026-12-27, 13:55).** All 36 cells complete (no skill, starting skill, SkillOpt, WikiSkill; three models; three runs).
+- SkillOpt's three trainings differ only in the seed (configs compared); all three count, although run 1 scored much higher on validation.
+- Holm family for text, fixed while writing the report, after the scores were seen: the same 18 comparisons as in the run-1 table.
+
+**SkillOpt from an empty skill (2026-12-27, before any of its scores).** `run_alf_empty.sh`: seeds 1, 2, 3, settings of the SkillOpt runs
+above, only the starting skill is an empty file. Each final skill is tested once on the three models, whatever its validation score.
+Planned comparisons per model: against no skill, against WikiSkill, against SkillOpt from the hand-written skill (9 tests, Holm).

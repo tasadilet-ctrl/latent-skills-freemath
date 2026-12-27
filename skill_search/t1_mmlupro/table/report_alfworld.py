@@ -60,22 +60,91 @@ QA = [(k, lab) for k, lab in [("none", "no skill"), ("init", "starting skill"), 
 PEND = [QM[m] for m in QM if f"wk-{m}" not in Q["cells"]]
 has = lambda k, m: f"{k}-{m}" in Q["cells"]
 C.update({f"q3-{k}": v for k, v in Q["cells"].items()})
-p(" PART 1.  CURRENT MODELS: Qwen3-4B / Qwen3-8B / Qwen3.6-27B  (2026-12-24)")
+p(" PART 1.  CURRENT MODELS: Qwen3-4B / Qwen3-8B / Qwen3.6-27B  (2026-12-27)")
 rule("=")
-p(" Every skill is trained once, with Qwen3-4B playing and Qwen3.6-27B editing, then tested on all three models.")
-p(" 134 test games (valid_unseen), SkillOpt's runner, thinking on, T 1.0, up to 50 actions, one test pass per cell.")
-p(f" Starting skill = the hand-written text SkillOpt begins from ({Q['words']['init']} words). SkillOpt = its trained result ({Q['words']['so']}).")
-p(f" WikiSkill starts from no skill and writes its own ({Q['words']['wk']} words).")
+p(" Every skill is trained with Qwen3-4B playing and Qwen3.6-27B editing, then tested on all three models.")
+p(" 134 test games (valid_unseen), SkillOpt's runner, thinking on, T 1.0, up to 50 actions per game.")
+p(f" Starting skill = the hand-written text SkillOpt begins from ({Q['words']['init']} words). SkillOpt = its trained result ({Q['words']['so']} in run 1).")
+p(f" WikiSkill starts from no skill and writes its own ({Q['words']['wk']} words in run 1).")
 if PEND:
     p(f" WikiSkill on {', '.join(PEND)} is still running; it will be added.")
-head("GAMES WON %  (won/134)")
+PAIRS = [(k, "none") for k, _ in QA[1:]] + [(k, "init") for k, _ in QA[2:]] + ([("wk", "so")] if len(QA) == 4 else [])
+LAB = dict(QA)
+# ---------------------------------------------------------------- three runs per cell (run_alf_reps.sh)
+import numpy as np
+NB = 10000
+
+
+def boot(A, B, rng):
+    """A, B: runs x games (0/1). Mean difference in points; games (paired) and the runs of each side are resampled together"""
+    ng = A.shape[1]
+    gw = rng.multinomial(ng, np.ones(ng) / ng, size=NB) / ng
+    ra, rb = (rng.multinomial(3, np.ones(3) / 3, size=NB) / 3 for _ in range(2))
+    z = 100 * (((ra @ A) - (rb @ B)) * gw).sum(1)
+    pv = min(1.0, 2 * (1 + min((z <= 1e-9).sum(), (z >= -1e-9).sum())) / (NB + 1))
+    return 100 * (A.mean() - B.mean()), *np.percentile(z, [2.5, 97.5]), pv
+
+
+def holm(ps):
+    o, r, m = sorted(ps, key=ps.get), {}, 0.0
+    for i, c in enumerate(o):
+        m = max(m, min(1.0, ps[c] * (len(o) - i)))
+        r[c] = m
+    return r
+
+
+pfmt = lambda x: "<.001" if x < .001 else f"{x:.3f}"
+RP = D["q3reps"]
+rids = sorted(RP["cells"]["none-4b_1"])
+assert len(rids) == 134 and len(RP["cells"]) == 36 and all(sorted(c) == rids for c in RP["cells"].values())
+RY = {(k, m): np.array([[RP["cells"][f"{k}-{m}_{r}"][g]["y"] for g in rids] for r in "123"], float) for k, _ in QA for m in QM}
+_g = np.random.default_rng(1)
+RR = {(b, a_, m): boot(RY[b, m], RY[a_, m], _g) for b, a_ in PAIRS for m in QM}
+RH = holm({c: v[3] for c, v in RR.items()})
+head("GAMES WON %, THREE RUNS PER CELL  (main result)")
+p("  SkillOpt and WikiSkill: three separate training runs, each skill tested once per model. No skill and the starting skill have no")
+p("  training: three test passes. Same 134 games everywhere. Each cell: runs 1 / 2 / 3, then mean and standard deviation (SD).")
+p("")
+p(f"  {'':<16}" + "".join(f"{QM[m]:>36}" for m in QM))
+for k, lab in QA:
+    row = f"  {lab:<16}"
+    for m in QM:
+        r = 100 * RY[k, m].mean(1)
+        row += f"{' / '.join(f'{x:.1f}' for x in r) + f'  {r.mean():5.1f} (SD {r.std(ddof=1):.1f})':>36}"
+    p(row)
+p("")
+p(f"  {'difference, points':<30}" + "".join(f"{QM[m]:>32}" for m in QM))
+for b, a_ in PAIRS:
+    row = f"  {LAB[b] + ' vs ' + LAB[a_]:<30}"
+    for m in QM:
+        d_, lo, hi, _ = RR[b, a_, m]
+        row += f"{f'{d_:+.1f} [{lo:+.1f}, {hi:+.1f}] {pfmt(RH[b, a_, m])}{chr(42) if RH[b, a_, m] < .05 else chr(32)}':>32}"
+    p(row)
+p("")
+p(f"  [95% interval], then p after Holm correction for all {len(RR)} comparisons; * = p below 0.05. Paired bootstrap, {NB:,} resamples of")
+p("  games and of runs, so the luck of a training run counts. With three runs per cell that luck is only roughly measured.")
+p("")
+p("  WikiSkill beats no skill on all three models, by 15 to 46 points. It is the only method for which this is shown everywhere:")
+p("  SkillOpt beats no skill on the 4B and 8B, but on the 27B its 11 points do not hold after the correction.")
+p("  WikiSkill also has the higher mean than SkillOpt on every model, but this is shown only on the 4B (12 points). And it is not yet")
+p("  a fair ranking: SkillOpt starts from a hand-written skill, WikiSkill from nothing. SkillOpt from an empty skill is being run.")
+p("  On the 27B no trained skill beats the hand-written starting skill (81.6), whose mean is the highest there.")
+p("  Skills trained with the 4B playing do carry over to the larger models, but the gain shrinks as the model grows.")
+p("")
+p(f"  {'training (4B plays, 27B edits)':<38}{'validation % before -> best':>30}{'edits accepted':>17}{'words':>8}")
+for k, lab, st0 in [("so", "SkillOpt", "starting skill"), ("wk", "WikiSkill", "no skill")]:
+    for r in "123":
+        t = RP["train"][f"{k}_{r}"]
+        n_ = t["iters"] if k == "wk" else len(t["steps"])
+        p(f"  {f'{lab} run {r} (from {st0})':<38}{f'{100 * t["val_baseline"]:.1f} -> {100 * t["best"]:.1f}':>30}{f'{t["accepted"]} of {n_}':>17}{RP['words'][f'{k}_{r}']:>8}")
+p("  SkillOpt's three runs have the same settings apart from the seed; run 1 simply got further. Validation scores are not")
+p("  comparable between the methods, because each trains in its own game runner.")
+head("RUN 1 ONLY: GAMES WON %  (won/134)")
 p(f"  {'model':<14}" + "".join(f"{lab:>20}" for _, lab in QA))
 for m in QM:
     p(f"  {QM[m]:<14}" + "".join(f"{f'{acc(f"q3-{k}-{m}"):.1f} ({sum(x["y"] for x in C[f"q3-{k}-{m}"].values()):>3})' if has(k, m) else 'running':>20}" for k, _ in QA))
-head("PAIRED COMPARISONS  points [games newly won / newly lost] (exact McNemar p)")
-PAIRS = [(k, "none") for k, _ in QA[1:]] + [(k, "init") for k, _ in QA[2:]] + ([("wk", "so")] if len(QA) == 4 else [])
+head("RUN 1 ONLY: PAIRED COMPARISONS  points [games newly won / newly lost] (exact McNemar p)")
 NT = len(PAIRS) * 3
-LAB = dict(QA)
 p(f"  {'':<30}" + "".join(f"{QM[m]:>26}" for m in QM))
 for b, a_ in PAIRS:
     row = f"  {LAB[b] + ' vs ' + LAB[a_]:<30}"
@@ -89,14 +158,14 @@ for b, a_ in PAIRS:
     p(row)
 p("")
 p(f"  * = also significant after correcting for all {NT} planned comparisons (p < {.05 / NT:.4f}). Without a star, treat p between")
-p("  that and 0.05 as suggestive: it needs a repeat run.")
-p("  Every skill beats no skill on every model. SkillOpt's training adds a lot over its starting skill on the 4B it was")
+p("  that and 0.05 as suggestive. These are the results of run 1 alone; the three-run section above replaces them.")
+p("  In run 1 every skill beats no skill on every model. SkillOpt's training adds a lot over its starting skill on the 4B it was")
 p("  trained with, less on the 8B, and scores LOWER than the starting skill on the 27B.")
-p("  WikiSkill is the only trained skill that is clearly better than no skill on all three models (all starred). It has the")
+p("  In run 1 WikiSkill is the only trained skill that is clearly better than no skill on all three models (all starred). It has the")
 p("  highest score on the 4B and 8B; its lead over SkillOpt there (8-10 points) is suggestive (p = 0.007 each).")
 p("  On the 27B the hand-written starting skill scores highest, but the test cannot separate it from WikiSkill")
 p("  (3 points, p = 0.45), nor WikiSkill from SkillOpt (p = 0.21). No trained skill beats the starting skill there.")
-head("GAMES WON BY TASK TYPE")
+head("RUN 1 ONLY: GAMES WON BY TASK TYPE")
 qt = sorted({x["t"] for x in C["q3-none-4b"].values()})
 SH = {"look_at_obj_in_light": "look", "pick_and_place": "pick", "pick_clean_then_place_in_recep": "clean",
       "pick_cool_then_place_in_recep": "cool", "pick_heat_then_place_in_recep": "heat", "pick_two_obj_and_place": "two"}
@@ -109,7 +178,7 @@ p("")
 _two = lambda k, m: sum(x["y"] for x in C[f"q3-{k}-{m}"].values() if x["t"] == "pick_two_obj_and_place")
 p(f"  Two-object games: the starting skill and SkillOpt win {_two('init', '4b')} and {_two('so', '4b')} of 17 on the 4B (no skill {_two('none', '4b')}); WikiSkill wins {_two('wk', '4b')}.")
 p("  Its text tells the player to place the first object before looking for the second.")
-head("WHY THE 27B DROPS WITH SKILLOPT'S SKILL: HEATING GAMES")
+head("RUN 1 ONLY: WHY THE 27B DROPS WITH SKILLOPT'S SKILL: HEATING GAMES")
 HK = ["won", "put in appliance, never processed", "took something, never processed", "took nothing", "processed, still lost"]
 p(f"  {'':<30}" + "".join(f"{h:>16}" for h in ["won", "in microwave,", "took it,", "took nothing", "heated,"]))
 p(f"  {'':<30}" + "".join(f"{h:>16}" for h in ["", "never heated", "never heated", "", "still lost"]))
@@ -117,22 +186,23 @@ for m in QM:
     for k, lab in [x for x in QA[1:] if has(x[0], m)]:
         p(f"  {QM[m] + '  ' + lab:<30}" + "".join(f"{Q['heat'][f'{k}-{m}'].get(h, 0):>16}" for h in HK))
 p("")
-p("  SkillOpt added a wrong rule: put the object in the microwave, close it, then heat. In ALFWorld the object is heated")
+p("  In run 1 SkillOpt added a wrong rule: put the object in the microwave, close it, then heat. The skills of runs 2 and 3 do not")
+p("  have it, and the 27B scores higher with them (81.3 and 76.1 against 71.6). In ALFWorld the object is heated")
 p("  while still held. The skill is reported as trained; the rule was not corrected by hand.")
 p("  WikiSkill has a similar unneeded step for cooling (put it in the fridge, take it out). It did no visible harm:")
 p("  " +
   ", ".join(f"{QM[m]} wins {Q['cool'][f'wk-{m}'].get('won', 0)} of 21" for m in QM if has("wk", m)) + ".")
 t_ = Q["train_so"]
 w_ = Q["train_wk"]
-head("TRAINING OF THE TWO SKILLS  (same 39 training and 140 validation games)")
+head("RUN 1 ONLY: TRAINING OF THE TWO SKILLS  (same 39 training and 140 validation games)")
 p(f"  SkillOpt : starting skill {100 * t_['val_baseline']:.1f}% -> best {100 * t_['best']:.1f}% at step {t_['best_step']}; "
   f"{t_['accepted']} of {len(t_['steps'])} edits accepted.")
 p(f"  WikiSkill: no skill       {100 * w_['val_baseline']:.1f}% -> best {100 * w_['best']:.1f}% at step {max(w_['steps'], key=lambda x: x['val'] or 0)['step']}; "
   f"{sum(x['accepted'] for x in w_['steps'])} of {len(w_['steps'])} edits accepted.")
 p("  Validation scores are not comparable between methods: each trains in its own game runner. All test cells above use")
 p("  SkillOpt's runner.")
-p("  Limits: one training run per method and one test pass per cell. No skill (4B, 8B) and SkillOpt on 4B were tested")
-p("  earlier with the same runner and settings; the other cells ran from 2026-12-22 on.")
+p("  No skill (4B, 8B) and SkillOpt on 4B were tested")
+p("  earlier with the same runner and settings; the other run-1 cells ran from 2026-12-22 on.")
 
 # ---------------------------------------------------------------- trained vectors, validation games
 X = D["q3val"]

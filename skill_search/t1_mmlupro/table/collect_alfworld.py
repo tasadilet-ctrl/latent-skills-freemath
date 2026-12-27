@@ -165,4 +165,17 @@ for t, runs in [("skill", ["full_skill", "seed_skill_1", "seed_skill_2"]), ("pla
     d = [json.load(open(f"{H}/alf_distill/q3_4b/out/{r}/log.json")) for r in runs]
     out["q3vec"]["fid"][t] = [x["held"]["skillrep"]["fid"] for x in d]
     out["q3vec"]["own_fid"][t] = [{k: b[0] for k, b in x["best"].items()} for x in d]
+# repeats 2 and 3 of the text table (run_alf_reps.sh): per-game outcomes, training records, skill lengths
+out["q3reps"] = {"cells": {}, "words": {}, "train": {}}
+for r in "123":
+    x = "" if r == "1" else f"_r{r}"
+    for m in ["4b", "8b", "27b"]:
+        for arm in ["none", "init", "so", "wk"]:
+            out["q3reps"]["cells"][f"{arm}-{m}_{r}"] = so_cell(f"alf_q3test_{m}_{arm}{x}")
+    for arm in ["so", "wk"]:
+        out["q3reps"]["words"][f"{arm}_{r}"] = words(f"{MQ}/skills_alf_q3/{arm}{x}.md")["words"]
+    out["q3reps"]["train"][f"so_{r}"] = so_train(f"alf_fix_4b_r{r}")
+    st = json.load(open(f"{H}/wk_alf_q3/4b_r{r}/runs/state.json"))
+    out["q3reps"]["train"][f"wk_{r}"] = {"val_baseline": st["baseline"], "best": st["r_best"], "accepted": sum(bool(h["accepted"]) for h in st["history"]),
+                                         "iters": len(st["history"])}
 print(json.dumps(out))
