@@ -51,3 +51,6 @@ CompactSkills does not state its split, number of runs, or thinking mode in the 
 **SkillOpt from an empty skill (2026-12-27, before any of its scores).** `run_alf_empty.sh`: seeds 1, 2, 3, settings of the SkillOpt runs
 above, only the starting skill is an empty file. Each final skill is tested once on the three models, whatever its validation score.
 Planned comparisons per model: against no skill, against WikiSkill, against SkillOpt from the hand-written skill (9 tests, Holm).
+
+**SkillOpt from an empty skill finished (2026-12-28, 21:56).** All 9 cells complete. Then started: random vectors on Qwen3-4B
+(`rand_tests.sh`), followed by Qwen3-8B vector training up to the held-out scores (`pipe.sh`); no Qwen3-8B test game before those are reported.

@@ -60,7 +60,7 @@ QA = [(k, lab) for k, lab in [("none", "no skill"), ("init", "starting skill"), 
 PEND = [QM[m] for m in QM if f"wk-{m}" not in Q["cells"]]
 has = lambda k, m: f"{k}-{m}" in Q["cells"]
 C.update({f"q3-{k}": v for k, v in Q["cells"].items()})
-p(" PART 1.  CURRENT MODELS: Qwen3-4B / Qwen3-8B / Qwen3.6-27B  (2026-12-27)")
+p(" PART 1.  CURRENT MODELS: Qwen3-4B / Qwen3-8B / Qwen3.6-27B  (2026-12-28)")
 rule("=")
 p(" Every skill is trained with Qwen3-4B playing and Qwen3.6-27B editing, then tested on all three models.")
 p(" 134 test games (valid_unseen), SkillOpt's runner, thinking on, T 1.0, up to 50 actions per game.")
@@ -98,15 +98,19 @@ RP = D["q3reps"]
 rids = sorted(RP["cells"]["none-4b_1"])
 assert len(rids) == 134 and len(RP["cells"]) == 36 and all(sorted(c) == rids for c in RP["cells"].values())
 RY = {(k, m): np.array([[RP["cells"][f"{k}-{m}_{r}"][g]["y"] for g in rids] for r in "123"], float) for k, _ in QA for m in QM}
+EP = D["q3empty"]
+assert len(EP["cells"]) == 9 and all(sorted(c) == rids for c in EP["cells"].values())
+RY.update({("soe", m): np.array([[EP["cells"][f"soe-{m}_{r}"][g]["y"] for g in rids] for r in "123"], float) for m in QM})
 _g = np.random.default_rng(1)
 RR = {(b, a_, m): boot(RY[b, m], RY[a_, m], _g) for b, a_ in PAIRS for m in QM}
 RH = holm({c: v[3] for c, v in RR.items()})
 head("GAMES WON %, THREE RUNS PER CELL  (main result)")
+p("  SkillOpt starts from the hand-written starting skill; 'SkillOpt, empty' starts from nothing, as WikiSkill does.")
 p("  SkillOpt and WikiSkill: three separate training runs, each skill tested once per model. No skill and the starting skill have no")
 p("  training: three test passes. Same 134 games everywhere. Each cell: runs 1 / 2 / 3, then mean and standard deviation (SD).")
 p("")
 p(f"  {'':<16}" + "".join(f"{QM[m]:>36}" for m in QM))
-for k, lab in QA:
+for k, lab in QA[:3] + [("soe", "SkillOpt, empty")] + QA[3:]:
     row = f"  {lab:<16}"
     for m in QM:
         r = 100 * RY[k, m].mean(1)
@@ -124,10 +128,27 @@ p("")
 p(f"  [95% interval], then p after Holm correction for all {len(RR)} comparisons; * = p below 0.05. Paired bootstrap, {NB:,} resamples of")
 p("  games and of runs, so the luck of a training run counts. With three runs per cell that luck is only roughly measured.")
 p("")
+EC = [("soe", "none", "SkillOpt, empty vs no skill"), ("wk", "soe", "WikiSkill vs SkillOpt, empty"), ("soe", "so", "SkillOpt, empty vs SkillOpt")]
+_g = np.random.default_rng(2)
+ER = {(b, a_, m): boot(RY[b, m], RY[a_, m], _g) for b, a_, _ in EC for m in QM}
+EH = holm({c: v[3] for c, v in ER.items()})
+p(f"  {'SkillOpt from an empty skill':<30}" + "".join(f"{QM[m]:>32}" for m in QM))
+for b, a_, lab in EC:
+    row = f"  {lab:<30}"
+    for m in QM:
+        d_, lo, hi, _ = ER[b, a_, m]
+        row += f"{f'{d_:+.1f} [{lo:+.1f}, {hi:+.1f}] {pfmt(EH[b, a_, m])}{chr(42) if EH[b, a_, m] < .05 else chr(32)}':>32}"
+    p(row)
+p("")
+p("  Same statistics; Holm correction for these 9 comparisons, which were fixed before these runs started.")
+p("")
 p("  WikiSkill beats no skill on all three models, by 15 to 46 points. It is the only method for which this is shown everywhere:")
 p("  SkillOpt beats no skill on the 4B and 8B, but on the 27B its 11 points do not hold after the correction.")
-p("  WikiSkill also has the higher mean than SkillOpt on every model, but this is shown only on the 4B (12 points). And it is not yet")
-p("  a fair ranking: SkillOpt starts from a hand-written skill, WikiSkill from nothing. SkillOpt from an empty skill is being run.")
+p("  Ranking with an equal start (both from nothing): WikiSkill is better than SkillOpt on the 4B (12 points) and the 8B (10 points).")
+p("  On the 27B the two are not separated (2 points; the interval allows 5 worse to 10 better).")
+p("  The hand-written start is not shown to help SkillOpt's final result: from nothing it reaches the same mean on the 4B and 8B")
+p("  (equal win totals by coincidence, the single runs differ) and about the same on the 27B.")
+p("  What still differs between the methods: each trains in its own game runner, and WikiSkill gets 8 rounds of edits, SkillOpt 4.")
 p("  On the 27B no trained skill beats the hand-written starting skill (81.6), whose mean is the highest there.")
 p("  Skills trained with the 4B playing do carry over to the larger models, but the gain shrinks as the model grows.")
 p("")
@@ -137,8 +158,11 @@ for k, lab, st0 in [("so", "SkillOpt", "starting skill"), ("wk", "WikiSkill", "n
         t = RP["train"][f"{k}_{r}"]
         n_ = t["iters"] if k == "wk" else len(t["steps"])
         p(f"  {f'{lab} run {r} (from {st0})':<38}{f'{100 * t["val_baseline"]:.1f} -> {100 * t["best"]:.1f}':>30}{f'{t["accepted"]} of {n_}':>17}{RP['words'][f'{k}_{r}']:>8}")
-p("  SkillOpt's three runs have the same settings apart from the seed; run 1 simply got further. Validation scores are not")
-p("  comparable between the methods, because each trains in its own game runner.")
+for r in "123":
+    t = EP["train"][f"soe_{r}"]
+    p(f"  {f'SkillOpt run {r} (from an empty skill)':<38}{f'{100 * t["val_baseline"]:.1f} -> {100 * t["best"]:.1f}':>30}{f'{t["accepted"]} of {len(t["steps"])}':>17}{EP['words'][f'soe_{r}']:>8}")
+p("  SkillOpt's runs have the same settings apart from the seed and the start. Validation scores are not comparable")
+p("  between the methods, because each trains in its own game runner.")
 head("RUN 1 ONLY: GAMES WON %  (won/134)")
 p(f"  {'model':<14}" + "".join(f"{lab:>20}" for _, lab in QA))
 for m in QM:
@@ -312,7 +336,7 @@ p("  Reading by state is not shown to help over the fixed reading, although it m
 p(f"  The three runs of the 128 prompt vectors all won 101 games, by chance: {_nd[0]}-{_nd[-1]} games ended differently between any two runs.")
 p("  Limits: one model and one skill text (WikiSkill run 1), so this says nothing yet about other texts or model sizes. The control")
 p(f"  vectors matched their own text less well per layer ({_own('vecall'):.2f}) and by state ({_own('xattn32'):.2f}) than in the prompt ({_own('soft128'):.2f}).")
-p("  Still to run: random vectors as a second control, planned in the protocol.")
+p("  Being run: random vectors as a second control, planned in the protocol.")
 p(""); p("")
 rule("=")
 p(" PART 2.  EARLIER MODELS: WikiSkill vs SkillOpt, Qwen3.5-4B / 9B / Qwen3.8-27B")

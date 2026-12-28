@@ -178,4 +178,8 @@ for r in "123":
     st = json.load(open(f"{H}/wk_alf_q3/4b_r{r}/runs/state.json"))
     out["q3reps"]["train"][f"wk_{r}"] = {"val_baseline": st["baseline"], "best": st["r_best"], "accepted": sum(bool(h["accepted"]) for h in st["history"]),
                                          "iters": len(st["history"])}
+# SkillOpt from an empty skill (run_alf_empty.sh): three training runs, each tested once per model
+out["q3empty"] = {"cells": {f"soe-{m}_{r}": so_cell(f"alf_q3test_{m}_soe_r{r}") for m in ["4b", "8b", "27b"] for r in "123"},
+                  "words": {f"soe_{r}": words(f"{MQ}/skills_alf_q3/soe_r{r}.md")["words"] for r in "123"},
+                  "train": {f"soe_{r}": so_train(f"alf_empty_4b_r{r}") for r in "123"}}
 print(json.dumps(out))

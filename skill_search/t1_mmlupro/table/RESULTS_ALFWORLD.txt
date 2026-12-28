@@ -1,7 +1,7 @@
 ==================================================================================================================
  ALFWORLD: DO TEXT SKILLS BEAT NO SKILL?
 ==================================================================================================================
- PART 1.  CURRENT MODELS: Qwen3-4B / Qwen3-8B / Qwen3.6-27B  (2026-12-27)
+ PART 1.  CURRENT MODELS: Qwen3-4B / Qwen3-8B / Qwen3.6-27B  (2026-12-28)
 ==================================================================================================================
  Every skill is trained with Qwen3-4B playing and Qwen3.6-27B editing, then tested on all three models.
  134 test games (valid_unseen), SkillOpt's runner, thinking on, T 1.0, up to 50 actions per game.
@@ -11,6 +11,7 @@
 ------------------------------------------------------------------------------------------------------------------
 GAMES WON %, THREE RUNS PER CELL  (main result)
 ------------------------------------------------------------------------------------------------------------------
+  SkillOpt starts from the hand-written starting skill; 'SkillOpt, empty' starts from nothing, as WikiSkill does.
   SkillOpt and WikiSkill: three separate training runs, each skill tested once per model. No skill and the starting skill have no
   training: three test passes. Same 134 games everywhere. Each cell: runs 1 / 2 / 3, then mean and standard deviation (SD).
 
@@ -18,6 +19,7 @@ GAMES WON %, THREE RUNS PER CELL  (main result)
   no skill          28.4 / 31.3 / 29.9   29.9 (SD 1.5)  46.3 / 47.8 / 48.5   47.5 (SD 1.1)  60.4 / 67.9 / 66.4   64.9 (SD 3.9)
   starting skill    41.8 / 44.0 / 43.3   43.0 (SD 1.1)  57.5 / 46.3 / 53.7   52.5 (SD 5.7)  79.9 / 83.6 / 81.3   81.6 (SD 1.9)
   SkillOpt          66.4 / 61.9 / 64.9   64.4 (SD 2.3)  67.2 / 72.4 / 58.2   65.9 (SD 7.2)  71.6 / 81.3 / 76.1   76.4 (SD 4.9)
+  SkillOpt, empty   64.2 / 63.4 / 65.7   64.4 (SD 1.1)  61.9 / 67.9 / 67.9   65.9 (SD 3.4)  70.9 / 80.6 / 82.1   77.9 (SD 6.1)
   WikiSkill         74.6 / 74.6 / 79.1   76.1 (SD 2.6)  76.9 / 73.9 / 75.4   75.4 (SD 1.5)  76.9 / 82.1 / 79.9   79.6 (SD 2.6)
 
   difference, points                                    Qwen3-4B                        Qwen3-8B                     Qwen3.6-27B
@@ -31,10 +33,20 @@ GAMES WON %, THREE RUNS PER CELL  (main result)
   [95% interval], then p after Holm correction for all 18 comparisons; * = p below 0.05. Paired bootstrap, 10,000 resamples of
   games and of runs, so the luck of a training run counts. With three runs per cell that luck is only roughly measured.
 
+  SkillOpt from an empty skill                          Qwen3-4B                        Qwen3-8B                     Qwen3.6-27B
+  SkillOpt, empty vs no skill        +34.6 [+26.6, +42.5] 0.002*     +18.4 [+10.0, +26.6] 0.002*      +12.9 [+3.2, +21.9] 0.053 
+  WikiSkill vs SkillOpt, empty        +11.7 [+5.7, +17.9] 0.007*       +9.5 [+3.0, +16.7] 0.024*       +1.7 [-5.2, +10.0] 1.000 
+  SkillOpt, empty vs SkillOpt           +0.0 [-5.7, +5.7] 1.000         +0.0 [-9.0, +9.7] 1.000        +1.5 [-7.7, +10.2] 1.000 
+
+  Same statistics; Holm correction for these 9 comparisons, which were fixed before these runs started.
+
   WikiSkill beats no skill on all three models, by 15 to 46 points. It is the only method for which this is shown everywhere:
   SkillOpt beats no skill on the 4B and 8B, but on the 27B its 11 points do not hold after the correction.
-  WikiSkill also has the higher mean than SkillOpt on every model, but this is shown only on the 4B (12 points). And it is not yet
-  a fair ranking: SkillOpt starts from a hand-written skill, WikiSkill from nothing. SkillOpt from an empty skill is being run.
+  Ranking with an equal start (both from nothing): WikiSkill is better than SkillOpt on the 4B (12 points) and the 8B (10 points).
+  On the 27B the two are not separated (2 points; the interval allows 5 worse to 10 better).
+  The hand-written start is not shown to help SkillOpt's final result: from nothing it reaches the same mean on the 4B and 8B
+  (equal win totals by coincidence, the single runs differ) and about the same on the 27B.
+  What still differs between the methods: each trains in its own game runner, and WikiSkill gets 8 rounds of edits, SkillOpt 4.
   On the 27B no trained skill beats the hand-written starting skill (81.6), whose mean is the highest there.
   Skills trained with the 4B playing do carry over to the larger models, but the gain shrinks as the model grows.
 
@@ -45,8 +57,11 @@ GAMES WON %, THREE RUNS PER CELL  (main result)
   WikiSkill run 1 (from no skill)                         39.3 -> 78.6           3 of 8     923
   WikiSkill run 2 (from no skill)                         36.4 -> 65.0           3 of 8     893
   WikiSkill run 3 (from no skill)                         37.9 -> 77.9           4 of 8     956
-  SkillOpt's three runs have the same settings apart from the seed; run 1 simply got further. Validation scores are not
-  comparable between the methods, because each trains in its own game runner.
+  SkillOpt run 1 (from an empty skill)                    43.6 -> 66.4           3 of 4    1418
+  SkillOpt run 2 (from an empty skill)                    37.9 -> 67.1           1 of 4     378
+  SkillOpt run 3 (from an empty skill)                    37.9 -> 63.6           3 of 4     999
+  SkillOpt's runs have the same settings apart from the seed and the start. Validation scores are not comparable
+  between the methods, because each trains in its own game runner.
 
 ------------------------------------------------------------------------------------------------------------------
 RUN 1 ONLY: GAMES WON %  (won/134)
@@ -204,7 +219,7 @@ TRAINED VECTORS IN PLACE OF THE SKILL TEXT: 134 TEST GAMES, Qwen3-4B, THREE RUNS
   The three runs of the 128 prompt vectors all won 101 games, by chance: 6-8 games ended differently between any two runs.
   Limits: one model and one skill text (WikiSkill run 1), so this says nothing yet about other texts or model sizes. The control
   vectors matched their own text less well per layer (0.61) and by state (0.68) than in the prompt (0.88).
-  Still to run: random vectors as a second control, planned in the protocol.
+  Being run: random vectors as a second control, planned in the protocol.
 
 
 ==================================================================================================================
