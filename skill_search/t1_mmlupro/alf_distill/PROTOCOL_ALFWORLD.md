@@ -54,3 +54,10 @@ Planned comparisons per model: against no skill, against WikiSkill, against Skil
 
 **SkillOpt from an empty skill finished (2026-12-28, 21:56).** All 9 cells complete. Then started: random vectors on Qwen3-4B
 (`rand_tests.sh`), followed by Qwen3-8B vector training up to the held-out scores (`pipe.sh`); no Qwen3-8B test game before those are reported.
+
+**Random vectors on Qwen3-4B finished (2026-12-29, 01:25).** Prompt vectors (rand_soft128): three complete passes, 39, 44 and 42 of 134.
+Per layer (rand_vecall): all three passes stopped at 90 minutes with no finished game, reported as unfinished.
+- Seed 0's random files were drawn after training (`make_rand.py`), so its held-out score belongs to another draw of the same kind.
+- After the scores were seen, two comparisons (random against no skill, trained against random) joined the Holm family: 18 instead of 16.
+- Qwen3-8B vectors: at the user's request GPU 0 was freed at 01:52. The skill-text games restarted from zero on GPU 1, and every later
+  step runs there one after another (`ALF_GPUS=1 pipe.sh`), with the same settings.

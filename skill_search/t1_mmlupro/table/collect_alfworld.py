@@ -161,6 +161,8 @@ for v in ["none", "text"]:
 for v in ["vecall", "xattn32", "soft128", "constq32", "vecall_ctl", "xattn32_ctl", "soft128_ctl"]:
     for s in "012":
         out["q3vec"]["cells"][f"{v}_{int(s) + 1}"] = so_cell(f"vq3_test_{v}_s{s}")
+for s in "012":  # random control in the prompt; the per-layer one never finished a game in 90 minutes
+    out["q3vec"]["cells"][f"soft128_rand_{int(s) + 1}"] = so_cell(f"vq3_test_soft128_rand_s{s}")
 for t, runs in [("skill", ["full_skill", "seed_skill_1", "seed_skill_2"]), ("placebo", [f"seed_placebo_{s}" for s in "012"])]:
     d = [json.load(open(f"{H}/alf_distill/q3_4b/out/{r}/log.json")) for r in runs]
     out["q3vec"]["fid"][t] = [x["held"]["skillrep"]["fid"] for x in d]

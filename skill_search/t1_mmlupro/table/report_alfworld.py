@@ -277,14 +277,15 @@ import numpy as np
 V = D["q3vec"]
 VA = [("none", "no skill"), ("text", "skill text (WikiSkill)"), ("vecall", "one vector per layer"), ("xattn32", "32 vectors, read by state"),
       ("soft128", "128 vectors in the prompt"), ("constq32", "32 vectors, fixed reading"), ("vecall_ctl", "irrelevant text, per layer"),
-      ("xattn32_ctl", "irrelevant text, by state"), ("soft128_ctl", "irrelevant text, in prompt")]
+      ("xattn32_ctl", "irrelevant text, by state"), ("soft128_ctl", "irrelevant text, in prompt"),
+      ("soft128_rand", "random change, in prompt")]
 VL = dict(VA)
 vids = sorted(V["cells"]["none_1"])
-assert len(vids) == 134 and len(V["cells"]) == 27 and all(sorted(c) == vids for c in V["cells"].values())
+assert len(vids) == 134 and len(V["cells"]) == 30 and all(sorted(c) == vids for c in V["cells"].values())
 VY = {a: np.array([[V["cells"][f"{a}_{i}"][g]["y"] for g in vids] for i in "123"], float) for a, _ in VA}
 VCMP = [("text", "none")] + [(a, "none") for a in ["vecall", "xattn32", "soft128", "constq32", "vecall_ctl", "xattn32_ctl", "soft128_ctl"]] \
     + [(a, a + "_ctl") for a in ["vecall", "xattn32", "soft128"]] + [(a, "text") for a in ["vecall", "xattn32", "soft128", "constq32"]] \
-    + [("xattn32", "constq32")]
+    + [("xattn32", "constq32"), ("soft128_rand", "none"), ("soft128", "soft128_rand")]
 NB = 10000
 
 
@@ -312,6 +313,7 @@ p(f"  {'':<30}{'run 1':>8}{'run 2':>8}{'run 3':>8}{'mean':>9}{'SD':>7}{'match to
 for a, lab in VA:
     r = 100 * VY[a].mean(1)
     base, t = a.replace("_ctl", ""), "placebo" if a.endswith("_ctl") else "skill"
+    base = "rand_soft128" if a == "soft128_rand" else base
     f = [x[base] for x in V["fid"][t]] if a not in ("none", "text") else None
     p(f"  {lab:<30}" + "".join(f"{x:>8.1f}" for x in r) + f"{r.mean():>9.1f}{r.std(ddof=1):>7.1f}" + (f"{round(np.mean(f), 2) + 0.0:>21.2f}" if f else ""))
 p("")
@@ -323,6 +325,8 @@ for c in VCMP:
 p("")
 p(f"  intervals and p: paired bootstrap, {NB:,} resamples of games and of runs. Holm corrects for all {len(VCMP)} comparisons listed.")
 p("  irrelevant text = the same kind of vectors, trained the same way to imitate a text that has nothing to do with the task.")
+p("  random change = the 128 prompt vectors before training (word vectors taken from the skill text) plus a random change as large")
+p("  as the trained one; three random draws. Its match is the mean of three draws, two of which are the ones played here.")
 p("  match = as above, on held-out training games, mean of three training runs.")
 p("")
 _nd = sorted(int((VY["soft128"][i] != VY["soft128"][j]).sum()) for i, j in [(0, 1), (0, 2), (1, 2)])
@@ -336,7 +340,11 @@ p("  Reading by state is not shown to help over the fixed reading, although it m
 p(f"  The three runs of the 128 prompt vectors all won 101 games, by chance: {_nd[0]}-{_nd[-1]} games ended differently between any two runs.")
 p("  Limits: one model and one skill text (WikiSkill run 1), so this says nothing yet about other texts or model sizes. The control")
 p(f"  vectors matched their own text less well per layer ({_own('vecall'):.2f}) and by state ({_own('xattn32'):.2f}) than in the prompt ({_own('soft128'):.2f}).")
-p("  Being run: random vectors as a second control, planned in the protocol.")
+p("  The random control in the prompt also stays near no skill, so extra vectors of that size do not help by themselves.")
+p("  The same control with one random vector per layer has no score: it broke the model. Replies ran on without ending, and")
+p("  all three passes were stopped at the 90-minute limit, set beforehand, with no finished game.")
+p("  There is no random control for reading by state.")
+p("  The two comparisons with the random control were added after its scores were seen; the correction now covers them too.")
 p(""); p("")
 rule("=")
 p(" PART 2.  EARLIER MODELS: WikiSkill vs SkillOpt, Qwen3.5-4B / 9B / Qwen3.8-27B")
