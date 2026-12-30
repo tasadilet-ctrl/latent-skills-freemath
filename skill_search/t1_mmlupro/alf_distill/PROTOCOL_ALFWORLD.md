@@ -61,3 +61,11 @@ Per layer (rand_vecall): all three passes stopped at 90 minutes with no finished
 - After the scores were seen, two comparisons (random against no skill, trained against random) joined the Holm family: 18 instead of 16.
 - Qwen3-8B vectors: at the user's request GPU 0 was freed at 01:52. The skill-text games restarted from zero on GPU 1, and every later
   step runs there one after another (`ALF_GPUS=1 pipe.sh`), with the same settings.
+
+**Qwen3-8B vectors trained (2026-12-30, 13:45); written before any Qwen3-8B test game with vectors.** Held-out match (mean of three
+seeds): soft128 0.91, xattn32 0.90, constq32 0.82, vecall 0.81; irrelevant text -0.01 to 0.08; random change in the prompt -0.01.
+- Test plan, as on Qwen3-4B: no skill and skill text three passes; the four versions and the three irrelevant-text controls three
+  seeds each, one pass per seed. Added from the start: random change in the prompt, three draws. 30 cells of 134 games.
+- Random per-layer vectors are not played: their held-out match (-2.9 to -4.0) is as bad as on Qwen3-4B, where no game finished.
+- Comparisons: the same 18 as in the Qwen3-4B table, with their own Holm correction.
+- GPU 1 only, all jobs one after another (`ALF_GPUS=1 ALF_DISTILL_SIZE=8b vec_tests.sh`).
