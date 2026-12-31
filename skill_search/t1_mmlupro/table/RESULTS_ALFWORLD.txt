@@ -222,8 +222,9 @@ TRAINED VECTORS IN PLACE OF THE SKILL TEXT: 134 TEST GAMES, Qwen3-4B, THREE RUNS
   No version is shown to be better or worse than the text. The intervals still allow 6 points worse to 9 points better.
   Reading by state is not shown to help over the fixed reading, although it matches the text more closely (0.91 against 0.82).
   The three runs of the 128 prompt vectors all won 101 games, by chance: 6-8 games ended differently between any two runs.
-  Limits: one model and one skill text (WikiSkill run 1), so this says nothing about other texts. Qwen3-8B follows below. The control
-  vectors matched their own text less well per layer (0.61) and by state (0.68) than in the prompt (0.88).
+  Limits: one model and one skill text (WikiSkill run 1), so this says nothing about other texts. Qwen3-8B follows below.
+  The control vectors matched their own text less well
+  per layer (0.61) and by state (0.68) than in the prompt (0.88).
   The random control in the prompt also stays near no skill, so extra vectors of that size do not help by themselves.
   The same control with one random vector per layer has no score: it broke the model. Replies ran on without ending, and
   all three passes were stopped at the 90-minute limit, set beforehand, with no finished game.
@@ -234,8 +235,8 @@ TRAINED VECTORS IN PLACE OF THE SKILL TEXT: 134 TEST GAMES, Qwen3-4B, THREE RUNS
 ------------------------------------------------------------------------------------------------------------------
 TRAINED VECTORS IN PLACE OF THE SKILL TEXT: 134 TEST GAMES, Qwen3-8B, THREE RUNS PER ROW
 ------------------------------------------------------------------------------------------------------------------
-  The same skill text, vector versions, training games and test games as for Qwen3-4B; the vectors are trained anew on the 8B's own
-  games. The versions were not chosen again, and the match was written down before any of these games was played.
+  The same skill text, vector versions, training games and test games as for Qwen3-4B; the vectors are trained anew on the 8B's
+  own games. The versions were not chosen again, and the match was written down before any of these games was played.
 
                                    run 1   run 2   run 3     mean     SD    match to the text
   no skill                          50.7    44.8    44.0     46.5    3.7
@@ -275,7 +276,8 @@ TRAINED VECTORS IN PLACE OF THE SKILL TEXT: 134 TEST GAMES, Qwen3-8B, THREE RUNS
   The Qwen3-4B result repeats on Qwen3-8B: all four versions raise the games won from 47% to 74-76%, as the text does (73%).
   No version is shown to be better or worse than the text. The intervals allow 4 points worse to 8 points better.
   The gain comes from what the text says: every control stays far below. Vectors trained on an irrelevant text score 5 to 7
-  points under no skill, a drop that is not established (the intervals include zero); the random change in the prompt is near no skill.
+  points under no skill, a drop that is not established (the intervals include zero).
+  The random change in the prompt is near no skill.
   Reading by state is again not shown to help over the fixed reading, although it matches the text better (0.90 against 0.82).
   Limits: still one skill text (WikiSkill run 1). Random vectors per layer were not played: their match was as bad as on the 4B,
   where no game finished. The irrelevant-text vectors matched their own text less well per layer and by state
