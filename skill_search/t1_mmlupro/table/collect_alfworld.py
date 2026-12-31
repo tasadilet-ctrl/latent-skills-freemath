@@ -167,6 +167,18 @@ for t, runs in [("skill", ["full_skill", "seed_skill_1", "seed_skill_2"]), ("pla
     d = [json.load(open(f"{H}/alf_distill/q3_4b/out/{r}/log.json")) for r in runs]
     out["q3vec"]["fid"][t] = [x["held"]["skillrep"]["fid"] for x in d]
     out["q3vec"]["own_fid"][t] = [{k: b[0] for k, b in x["best"].items()} for x in d]
+# the same for Qwen3-8B (vec_tests.sh with ALF_DISTILL_SIZE=8b)
+out["q3vec8"] = {"cells": {}, "fid": {}, "own_fid": {}}
+for v in ["none", "text"]:
+    for i in "123":
+        out["q3vec8"]["cells"][f"{v}_{i}"] = so_cell(f"vq3_8b_test_{v}_p{i}")
+for v in ["vecall", "xattn32", "soft128", "constq32", "vecall_ctl", "xattn32_ctl", "soft128_ctl", "soft128_rand"]:
+    for s in "012":
+        out["q3vec8"]["cells"][f"{v}_{int(s) + 1}"] = so_cell(f"vq3_8b_test_{v}_s{s}")
+for t in ["skill", "placebo"]:
+    d = [json.load(open(f"{H}/alf_distill/q3_8b/out/seed_{t}_{s}/log.json")) for s in "012"]
+    out["q3vec8"]["fid"][t] = [x["held"]["skillrep"]["fid"] for x in d]
+    out["q3vec8"]["own_fid"][t] = [{k: b[0] for k, b in x["best"].items()} for x in d]
 # repeats 2 and 3 of the text table (run_alf_reps.sh): per-game outcomes, training records, skill lengths
 out["q3reps"] = {"cells": {}, "words": {}, "train": {}}
 for r in "123":

@@ -1,7 +1,7 @@
 ==================================================================================================================
  ALFWORLD: DO TEXT SKILLS BEAT NO SKILL?
 ==================================================================================================================
- PART 1.  CURRENT MODELS: Qwen3-4B / Qwen3-8B / Qwen3.6-27B  (2026-12-28)
+ PART 1.  CURRENT MODELS: Qwen3-4B / Qwen3-8B / Qwen3.6-27B  (2026-12-31)
 ==================================================================================================================
  Every skill is trained with Qwen3-4B playing and Qwen3.6-27B editing, then tested on all three models.
  134 test games (valid_unseen), SkillOpt's runner, thinking on, T 1.0, up to 50 actions per game.
@@ -222,13 +222,64 @@ TRAINED VECTORS IN PLACE OF THE SKILL TEXT: 134 TEST GAMES, Qwen3-4B, THREE RUNS
   No version is shown to be better or worse than the text. The intervals still allow 6 points worse to 9 points better.
   Reading by state is not shown to help over the fixed reading, although it matches the text more closely (0.91 against 0.82).
   The three runs of the 128 prompt vectors all won 101 games, by chance: 6-8 games ended differently between any two runs.
-  Limits: one model and one skill text (WikiSkill run 1), so this says nothing yet about other texts or model sizes. The control
+  Limits: one model and one skill text (WikiSkill run 1), so this says nothing about other texts. Qwen3-8B follows below. The control
   vectors matched their own text less well per layer (0.61) and by state (0.68) than in the prompt (0.88).
   The random control in the prompt also stays near no skill, so extra vectors of that size do not help by themselves.
   The same control with one random vector per layer has no score: it broke the model. Replies ran on without ending, and
   all three passes were stopped at the 90-minute limit, set beforehand, with no finished game.
   There is no random control for reading by state.
   The two comparisons with the random control were added after its scores were seen; the correction now covers them too.
+
+
+------------------------------------------------------------------------------------------------------------------
+TRAINED VECTORS IN PLACE OF THE SKILL TEXT: 134 TEST GAMES, Qwen3-8B, THREE RUNS PER ROW
+------------------------------------------------------------------------------------------------------------------
+  The same skill text, vector versions, training games and test games as for Qwen3-4B; the vectors are trained anew on the 8B's own
+  games. The versions were not chosen again, and the match was written down before any of these games was played.
+
+                                   run 1   run 2   run 3     mean     SD    match to the text
+  no skill                          50.7    44.8    44.0     46.5    3.7
+  skill text (WikiSkill)            73.9    70.9    75.4     73.4    2.3
+  one vector per layer              74.6    75.4    78.4     76.1    2.0                 0.81
+  32 vectors, read by state         74.6    76.9    76.9     76.1    1.3                 0.90
+  128 vectors in the prompt         75.4    72.4    73.1     73.6    1.6                 0.91
+  32 vectors, fixed reading         73.1    76.1    76.9     75.4    2.0                 0.82
+  irrelevant text, per layer        43.3    39.6    41.0     41.3    1.9                 0.08
+  irrelevant text, by state         38.1    43.3    42.5     41.3    2.8                 0.06
+  irrelevant text, in prompt        38.8    40.3    41.0     40.0    1.1                -0.01
+  random change, in prompt          50.7    50.7    49.3     50.2    0.9                -0.01
+
+  difference, points                                           mean      95% interval        p   p (Holm)
+  skill text (WikiSkill) vs no skill                          +26.9    [+17.9, +35.8]    <.001      0.004
+  one vector per layer vs no skill                            +29.6    [+20.1, +38.6]    <.001      0.004
+  32 vectors, read by state vs no skill                       +29.6    [+20.6, +38.3]    <.001      0.004
+  128 vectors in the prompt vs no skill                       +27.1    [+17.7, +36.3]    <.001      0.004
+  32 vectors, fixed reading vs no skill                       +28.9    [+19.4, +37.8]    <.001      0.004
+  irrelevant text, per layer vs no skill                       -5.2     [-12.2, +2.0]    0.160      1.000
+  irrelevant text, by state vs no skill                        -5.2     [-12.7, +2.0]    0.163      1.000
+  irrelevant text, in prompt vs no skill                       -6.5     [-13.7, +0.3]    0.070      0.632
+  one vector per layer vs irrelevant text, per layer          +34.8    [+25.6, +43.8]    <.001      0.004
+  32 vectors, read by state vs irrelevant text, by state      +34.8    [+26.1, +43.8]    <.001      0.004
+  128 vectors in the prompt vs irrelevant text, in prompt     +33.6    [+24.9, +42.5]    <.001      0.004
+  one vector per layer vs skill text (WikiSkill)               +2.7      [-2.2, +8.0]    0.313      1.000
+  32 vectors, read by state vs skill text (WikiSkill)          +2.7      [-1.7, +7.7]    0.246      1.000
+  128 vectors in the prompt vs skill text (WikiSkill)          +0.2      [-4.0, +5.0]    0.992      1.000
+  32 vectors, fixed reading vs skill text (WikiSkill)          +2.0      [-2.7, +7.5]    0.469      1.000
+  32 vectors, read by state vs 32 vectors, fixed reading       +0.7      [-3.7, +5.0]    0.772      1.000
+  random change, in prompt vs no skill                         +3.7     [-3.5, +11.2]    0.327      1.000
+  128 vectors in the prompt vs random change, in prompt       +23.4    [+14.9, +31.8]    <.001      0.004
+
+  Statistics and row names as in the Qwen3-4B table, with a separate Holm correction for these 18 comparisons, all fixed before
+  the games. The match of the random change is for the three draws played here.
+
+  The Qwen3-4B result repeats on Qwen3-8B: all four versions raise the games won from 47% to 74-76%, as the text does (73%).
+  No version is shown to be better or worse than the text. The intervals allow 4 points worse to 8 points better.
+  The gain comes from what the text says: every control stays far below. Vectors trained on an irrelevant text score 5 to 7
+  points under no skill, a drop that is not established (the intervals include zero); the random change in the prompt is near no skill.
+  Reading by state is again not shown to help over the fixed reading, although it matches the text better (0.90 against 0.82).
+  Limits: still one skill text (WikiSkill run 1). Random vectors per layer were not played: their match was as bad as on the 4B,
+  where no game finished. The irrelevant-text vectors matched their own text less well per layer and by state
+  (0.65 and 0.73) than in the prompt (0.92).
 
 
 ==================================================================================================================

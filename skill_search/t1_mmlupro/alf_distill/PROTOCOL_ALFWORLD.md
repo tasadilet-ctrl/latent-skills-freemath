@@ -69,3 +69,6 @@ seeds): soft128 0.91, xattn32 0.90, constq32 0.82, vecall 0.81; irrelevant text 
 - Random per-layer vectors are not played: their held-out match (-2.9 to -4.0) is as bad as on Qwen3-4B, where no game finished.
 - Comparisons: the same 18 as in the Qwen3-4B table, with their own Holm correction.
 - GPU 1 only, all jobs one after another (`ALF_GPUS=1 ALF_DISTILL_SIZE=8b vec_tests.sh`).
+
+**Qwen3-8B vector test games finished (2026-12-31, 11:37).** All 30 cells complete (134 games each, all 21 vector server checks passed).
+Analysed as planned above: 18 comparisons, own Holm correction.

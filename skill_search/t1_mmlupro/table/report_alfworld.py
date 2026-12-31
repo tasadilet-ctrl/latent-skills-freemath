@@ -60,7 +60,7 @@ QA = [(k, lab) for k, lab in [("none", "no skill"), ("init", "starting skill"), 
 PEND = [QM[m] for m in QM if f"wk-{m}" not in Q["cells"]]
 has = lambda k, m: f"{k}-{m}" in Q["cells"]
 C.update({f"q3-{k}": v for k, v in Q["cells"].items()})
-p(" PART 1.  CURRENT MODELS: Qwen3-4B / Qwen3-8B / Qwen3.6-27B  (2026-12-28)")
+p(" PART 1.  CURRENT MODELS: Qwen3-4B / Qwen3-8B / Qwen3.6-27B  (2026-12-31)")
 rule("=")
 p(" Every skill is trained with Qwen3-4B playing and Qwen3.6-27B editing, then tested on all three models.")
 p(" 134 test games (valid_unseen), SkillOpt's runner, thinking on, T 1.0, up to 50 actions per game.")
@@ -274,54 +274,60 @@ p("  128 beat 32 and 8 prompt vectors by one game, so that choice is close to a 
 p(f"  The per-layer control learned its own text poorly ({X['own_fid']['placebo']['vecall']:.2f} on that text); it was retrained at a lower rate for the test games.")
 # ---------------------------------------------------------------- trained vectors, test games
 import numpy as np
-V = D["q3vec"]
 VA = [("none", "no skill"), ("text", "skill text (WikiSkill)"), ("vecall", "one vector per layer"), ("xattn32", "32 vectors, read by state"),
       ("soft128", "128 vectors in the prompt"), ("constq32", "32 vectors, fixed reading"), ("vecall_ctl", "irrelevant text, per layer"),
       ("xattn32_ctl", "irrelevant text, by state"), ("soft128_ctl", "irrelevant text, in prompt"),
       ("soft128_rand", "random change, in prompt")]
 VL = dict(VA)
-vids = sorted(V["cells"]["none_1"])
-assert len(vids) == 134 and len(V["cells"]) == 30 and all(sorted(c) == vids for c in V["cells"].values())
-VY = {a: np.array([[V["cells"][f"{a}_{i}"][g]["y"] for g in vids] for i in "123"], float) for a, _ in VA}
 VCMP = [("text", "none")] + [(a, "none") for a in ["vecall", "xattn32", "soft128", "constq32", "vecall_ctl", "xattn32_ctl", "soft128_ctl"]] \
     + [(a, a + "_ctl") for a in ["vecall", "xattn32", "soft128"]] + [(a, "text") for a in ["vecall", "xattn32", "soft128", "constq32"]] \
     + [("xattn32", "constq32"), ("soft128_rand", "none"), ("soft128", "soft128_rand")]
 NB = 10000
 
 
-def vboot(a, b, rng):
-    """mean difference in points; games (paired) and the three runs of each side are resampled together"""
-    gw = rng.multinomial(134, np.ones(134) / 134, size=NB) / 134
-    ra, rb = (rng.multinomial(3, np.ones(3) / 3, size=NB) / 3 for _ in range(2))
-    z = 100 * (((ra @ VY[a]) - (rb @ VY[b])) * gw).sum(1)
-    pv = min(1.0, 2 * (1 + min((z <= 1e-9).sum(), (z >= -1e-9).sum())) / (NB + 1))
-    return 100 * (VY[a].mean() - VY[b].mean()), *np.percentile(z, [2.5, 97.5]), pv
+def vstats(V):
+    """games won per row (3 runs x 134 games), the listed comparisons and their Holm-corrected p"""
+    vids = sorted(D["q3vec"]["cells"]["none_1"])
+    assert len(vids) == 134 and len(V["cells"]) == 30 and all(sorted(c) == vids for c in V["cells"].values())
+    VY = {a: np.array([[V["cells"][f"{a}_{i}"][g]["y"] for g in vids] for i in "123"], float) for a, _ in VA}
+    rng = np.random.default_rng(0)
+    VR = {}
+    for a, b in VCMP:  # mean difference in points; games (paired) and the three runs of each side are resampled together
+        gw = rng.multinomial(134, np.ones(134) / 134, size=NB) / 134
+        ra, rb = (rng.multinomial(3, np.ones(3) / 3, size=NB) / 3 for _ in range(2))
+        z = 100 * (((ra @ VY[a]) - (rb @ VY[b])) * gw).sum(1)
+        pv = min(1.0, 2 * (1 + min((z <= 1e-9).sum(), (z >= -1e-9).sum())) / (NB + 1))
+        VR[a, b] = 100 * (VY[a].mean() - VY[b].mean()), *np.percentile(z, [2.5, 97.5]), pv
+    VH, m = {}, 0.0
+    for i, c in enumerate(sorted(VCMP, key=lambda c: VR[c][3])):  # Holm
+        m = max(m, min(1.0, VR[c][3] * (len(VCMP) - i)))
+        VH[c] = m
+    return VY, VR, VH
 
 
-_g = np.random.default_rng(0)
-VR = {c: vboot(*c, _g) for c in VCMP}
-_o = sorted(VCMP, key=lambda c: VR[c][3])
-VH, _m = {}, 0.0
-for _i, _c in enumerate(_o):  # Holm
-    _m = max(_m, min(1.0, VR[_c][3] * (len(_o) - _i)))
-    VH[_c] = _m
+def vtable(V, VY, VR, VH):
+    p(f"  {'':<30}{'run 1':>8}{'run 2':>8}{'run 3':>8}{'mean':>9}{'SD':>7}{'match to the text':>21}")
+    for a, lab in VA:
+        r = 100 * VY[a].mean(1)
+        base, t = a.replace("_ctl", ""), "placebo" if a.endswith("_ctl") else "skill"
+        base = "rand_soft128" if a == "soft128_rand" else base
+        f = [x[base] for x in V["fid"][t]] if a not in ("none", "text") else None
+        p(f"  {lab:<30}" + "".join(f"{x:>8.1f}" for x in r) + f"{r.mean():>9.1f}{r.std(ddof=1):>7.1f}" + (f"{round(np.mean(f), 2) + 0.0:>21.2f}" if f else ""))
+    p("")
+    p(f"  {'difference, points':<58}{'mean':>7}{'95% interval':>18}{'p':>9}{'p (Holm)':>11}")
+    pfmt = lambda x: "<.001" if x < .001 else f"{x:.3f}"
+    for c in VCMP:
+        m, lo, hi, pv = VR[c]
+        p(f"  {VL[c[0]] + ' vs ' + VL[c[1]]:<58}{m:>+7.1f}{f'[{lo:+.1f}, {hi:+.1f}]':>18}{pfmt(pv):>9}{pfmt(VH[c]):>11}")
+
+
+V = D["q3vec"]
+VY, VR, VH = vstats(V)
 head("TRAINED VECTORS IN PLACE OF THE SKILL TEXT: 134 TEST GAMES, Qwen3-4B, THREE RUNS PER ROW")
 p("  valid_unseen games, thinking on, T 1.0. Vectors: three training runs, one test pass each. No skill and skill text: three test")
 p("  passes. The versions were chosen on the validation games above, before any of these games was played.")
 p("")
-p(f"  {'':<30}{'run 1':>8}{'run 2':>8}{'run 3':>8}{'mean':>9}{'SD':>7}{'match to the text':>21}")
-for a, lab in VA:
-    r = 100 * VY[a].mean(1)
-    base, t = a.replace("_ctl", ""), "placebo" if a.endswith("_ctl") else "skill"
-    base = "rand_soft128" if a == "soft128_rand" else base
-    f = [x[base] for x in V["fid"][t]] if a not in ("none", "text") else None
-    p(f"  {lab:<30}" + "".join(f"{x:>8.1f}" for x in r) + f"{r.mean():>9.1f}{r.std(ddof=1):>7.1f}" + (f"{round(np.mean(f), 2) + 0.0:>21.2f}" if f else ""))
-p("")
-p(f"  {'difference, points':<58}{'mean':>7}{'95% interval':>18}{'p':>9}{'p (Holm)':>11}")
-pfmt = lambda x: "<.001" if x < .001 else f"{x:.3f}"
-for c in VCMP:
-    m, lo, hi, pv = VR[c]
-    p(f"  {VL[c[0]] + ' vs ' + VL[c[1]]:<58}{m:>+7.1f}{f'[{lo:+.1f}, {hi:+.1f}]':>18}{pfmt(pv):>9}{pfmt(VH[c]):>11}")
+vtable(V, VY, VR, VH)
 p("")
 p(f"  intervals and p: paired bootstrap, {NB:,} resamples of games and of runs. Holm corrects for all {len(VCMP)} comparisons listed.")
 p("  irrelevant text = the same kind of vectors, trained the same way to imitate a text that has nothing to do with the task.")
@@ -338,13 +344,36 @@ _hi = max(VR[(a, "text")][2] for a in ["vecall", "xattn32", "soft128", "constq32
 p(f"  No version is shown to be better or worse than the text. The intervals still allow {-_lo:.0f} points worse to {_hi:.0f} points better.")
 p("  Reading by state is not shown to help over the fixed reading, although it matches the text more closely (0.91 against 0.82).")
 p(f"  The three runs of the 128 prompt vectors all won 101 games, by chance: {_nd[0]}-{_nd[-1]} games ended differently between any two runs.")
-p("  Limits: one model and one skill text (WikiSkill run 1), so this says nothing yet about other texts or model sizes. The control")
+p("  Limits: one model and one skill text (WikiSkill run 1), so this says nothing about other texts. Qwen3-8B follows below. The control")
 p(f"  vectors matched their own text less well per layer ({_own('vecall'):.2f}) and by state ({_own('xattn32'):.2f}) than in the prompt ({_own('soft128'):.2f}).")
 p("  The random control in the prompt also stays near no skill, so extra vectors of that size do not help by themselves.")
 p("  The same control with one random vector per layer has no score: it broke the model. Replies ran on without ending, and")
 p("  all three passes were stopped at the 90-minute limit, set beforehand, with no finished game.")
 p("  There is no random control for reading by state.")
 p("  The two comparisons with the random control were added after its scores were seen; the correction now covers them too.")
+V8 = D["q3vec8"]
+Y8, R8, H8 = vstats(V8)
+p("")
+head("TRAINED VECTORS IN PLACE OF THE SKILL TEXT: 134 TEST GAMES, Qwen3-8B, THREE RUNS PER ROW")
+p("  The same skill text, vector versions, training games and test games as for Qwen3-4B; the vectors are trained anew on the 8B's own")
+p("  games. The versions were not chosen again, and the match was written down before any of these games was played.")
+p("")
+vtable(V8, Y8, R8, H8)
+p("")
+p("  Statistics and row names as in the Qwen3-4B table, with a separate Holm correction for these 18 comparisons, all fixed before")
+p("  the games. The match of the random change is for the three draws played here.")
+p("")
+_f = ["vecall", "xattn32", "soft128", "constq32"]
+_m = lambda a: 100 * Y8[a].mean()
+p(f"  The Qwen3-4B result repeats on Qwen3-8B: all four versions raise the games won from {_m('none'):.0f}% to {min(map(_m, _f)):.0f}-{max(map(_m, _f)):.0f}%, as the text does ({_m('text'):.0f}%).")
+p(f"  No version is shown to be better or worse than the text. The intervals allow {-min(R8[a, 'text'][1] for a in _f):.0f} points worse to {max(R8[a, 'text'][2] for a in _f):.0f} points better.")
+p("  The gain comes from what the text says: every control stays far below. Vectors trained on an irrelevant text score 5 to 7")
+p("  points under no skill, a drop that is not established (the intervals include zero); the random change in the prompt is near no skill.")
+p("  Reading by state is again not shown to help over the fixed reading, although it matches the text better (0.90 against 0.82).")
+p("  Limits: still one skill text (WikiSkill run 1). Random vectors per layer were not played: their match was as bad as on the 4B,")
+p("  where no game finished. The irrelevant-text vectors matched their own text less well per layer and by state")
+_o8 = lambda v: np.mean([x[v] for x in V8["own_fid"]["placebo"]])
+p(f"  ({_o8('vecall'):.2f} and {_o8('xattn32'):.2f}) than in the prompt ({_o8('soft128'):.2f}).")
 p(""); p("")
 rule("=")
 p(" PART 2.  EARLIER MODELS: WikiSkill vs SkillOpt, Qwen3.5-4B / 9B / Qwen3.8-27B")
